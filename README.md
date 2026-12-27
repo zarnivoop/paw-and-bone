@@ -6,6 +6,10 @@
 
 Paw & Bone is a **1–4 player local co-op, top-down pixel-art twin-stick roguelike slice**. A scrappy cat-and-dog relic-hunting guild takes cursed contracts for The Fence, a very shady tanuki shopkeeper. Rules and state run in **Blood 0.0.23 / WebAssembly**; rendering, UI and audio are a custom Canvas 2D + HTML/CSS shell. It plays in desktop browsers, TV browsers with the Gamepad API, and on NVIDIA Shield with Bluetooth controllers.
 
+![Four-bot demo — forest skirmish, King Slime, The Fence's camp, vault Owlbear, Griffin and the contract report](blood-spike/docs/demo.gif)
+
+*Highlights from the seeded four-bot demo (`?demo=1`): forest skirmish → King Slime → The Fence's camp → vault Owlbear → Griffin → contract report. [Play the full auto-demo in your browser →](https://zarnivoop.github.io/paw-and-bone/?demo=1)*
+
 | Start page | Skirmish → optional side room | Camp detour into the guardian room |
 |---|---|---|
 | ![Start page](blood-spike/docs/screenshots/start.png) | ![Side room](blood-spike/docs/screenshots/side-forest.png) | ![Camp detour](blood-spike/docs/screenshots/camp-detour.png) |
