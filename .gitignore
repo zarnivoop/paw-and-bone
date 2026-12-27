@@ -1,0 +1,17 @@
+# Local-only art/research archive and third-party source packs
+art-research/
+
+# Locally installed Blood compiler and build outputs
+blood-spike/.tools/
+blood-spike/dist/
+blood-spike/qa/_*
+*.log
+
+# Editor / OS / dependency noise
+.DS_Store
+node_modules/
+.cache/
+
+# Python caches
+__pycache__/
+*.pyc

@@ -1,0 +1,2922 @@
+/// Paw & Bone (Cursed Relics series) — Blood v0.6 run engine.
+///
+/// A four-floor run: forest, desert/oasis, mountain ruins, vault. The engine owns
+/// all rules and state, including exit doors and the trade with The Fence. JS
+/// supplies room geometry, doors and enemy spawns, then renders.
+namespace spike
+
+const ROOM_LEFT: f32 = 12.0
+const ROOM_RIGHT: f32 = 308.0
+const ROOM_TOP: f32 = 26.0
+const ROOM_BOTTOM: f32 = 154.0
+
+const PHASE_FIGHT: u32 = 0
+const PHASE_END: u32 = 2
+
+const FACE_DOWN: u32 = 0
+const FACE_LEFT: u32 = 1
+const FACE_UP: u32 = 2
+const FACE_RIGHT: u32 = 3
+
+const CURSE_FLUTE: u32 = 1
+const CURSE_MIRROR: u32 = 2
+const CURSE_HEAVY: u32 = 4
+const CURSE_TRIGGER: u32 = 8
+const CURSE_DULL: u32 = 16
+const CURSE_FUSE: u32 = 32
+const CURSE_PURSE: u32 = 64
+const CURSE_BUTTER: u32 = 128
+
+const MAX_PLAYERS: u64 = 4
+const MAX_ENEMIES: u64 = 12
+const MAX_BULLETS: u64 = 128
+const MAX_PICKUPS: u64 = 8
+const MAX_SOLIDS: u64 = 24
+const MAX_COVERS: u64 = 8
+const MAX_HAZARDS: u64 = 8
+const MAX_DOORS: u64 = 2
+const DRAFT_FLOATS: u64 = 24
+const SNAP_FLOATS: u64 = 1484
+const STATS_FLOATS: u64 = 64
+
+const ENEMY_BULLET_OWNER: u32 = 100
+
+// Player pickups are deliberate: stand within reach and press the pickup button.
+const PICKUP_RADIUS: f32 = 28.0
+
+// Weapon behaviours. B_MELEE never spawns a bullet; it resolves an arc sweep.
+const B_STD: u32 = 0
+const B_MELEE: u32 = 1
+const B_BOUNCE: u32 = 2
+const B_PIERCE: u32 = 3
+const B_BOOMERANG: u32 = 4
+const B_HOMING: u32 = 5
+const B_EXPLODE: u32 = 6
+const B_CHAIN: u32 = 7
+
+// Enemy bullet styles (stored in Bullet.behavior; never collide with player behaviours).
+const STYLE_FOX: u32 = 20
+const STYLE_STONE: u32 = 21
+const STYLE_RAGE: u32 = 22
+const STYLE_STORM: u32 = 23
+const STYLE_GAZE: u32 = 24
+const STYLE_GOO: u32 = 25
+const TAU: f32 = 6.2831853
+
+const EXPLODE_RADIUS: f32 = 26.0
+const CHAIN_RANGE: f32 = 44.0
+const CHAIN_JUMPS: u32 = 2
+const BOOMERANG_OUT: f32 = 0.48
+const HOMING_TURN: f32 = 8.0
+
+// ---------------------------------------------------------------------------
+// Structs
+// ---------------------------------------------------------------------------
+
+@repr(C) @derive(Copy)
+pub struct Player {
+    active: u32
+    x: f32
+    y: f32
+    hp: f32
+    max_hp: f32
+    aim_x: f32
+    aim_y: f32
+    face: u32
+    moving: u32
+    anim_t: f32
+    fire_cd: f32
+    ability_cd: f32
+    ability_pulse: f32
+    hit_flash: f32
+    invuln_t: f32
+    attack_t: f32
+    zoomies_t: f32
+    hazard_cd: f32
+    curse_mask: u32
+    blessing_pack: u32
+    // Blessings 9-12 count in four-bit nibbles, like blessing_pack for 1-8.
+    // The snapshot carries this in the high bits of the curse field so the
+    // fixed snapshot layout stays compatible.
+    blessing_pack2: u32
+    risk: u32
+    mirror_t: f32
+    shield: u32
+    speed: f32
+    pickup_bonus: f32
+    fire_mult: f32
+    shot_mult: f32
+    dmg_bonus: f32
+    radius_bonus: f32
+    weapon_id: u32
+    ability_id: u32
+    slow_t: f32
+    // Nine Lives charges for the current map (blessing 16); reset on floor entry.
+    lives: u32
+}
+
+@repr(C) @derive(Copy)
+pub struct Enemy {
+    active: u32
+    kind: u32
+    x: f32
+    y: f32
+    hp: f32
+    max_hp: f32
+    radius: f32
+    aggro: u32
+    target: u32
+    face: u32
+    anim_t: f32
+    hit_flash: f32
+    attack_t: f32
+    fire_cd: f32
+    hit_cd: f32
+    moving: u32
+    phase: u32
+    shift_t: f32
+    special_t: f32
+    special_cd: f32
+    special_kind: u32
+    special_dir: f32
+    special_x: f32
+    special_y: f32
+    special_chain: u32
+}
+
+@repr(C) @derive(Copy)
+pub struct Bullet {
+    active: u32
+    owner: u32
+    source_kind: u32
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    life: f32
+    dmg: f32
+    radius: f32
+    behavior: u32
+    pierce: u32
+    bounces: u32
+    hit_mask: u32
+    returning: u32
+    age: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct Pickup {
+    active: u32
+    kind: u32
+    x: f32
+    y: f32
+    t: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct Solid {
+    active: u32
+    x: f32
+    y: f32
+    w: f32
+    h: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct Cover {
+    active: u32
+    x: f32
+    y: f32
+    w: f32
+    h: f32
+    hp: f32
+    max_hp: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct Hazard {
+    active: u32
+    kind: u32
+    x: f32
+    y: f32
+    w: f32
+    h: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct Door {
+    active: u32
+    x: f32
+    y: f32
+    w: f32
+    h: f32
+    open: u32
+}
+
+@repr(C)
+pub struct Game {
+    rng: u32
+    phase: u32
+    floor: u32
+    time: f32
+    shop_ready: u32
+    // Floor whose camp stock and altars were rolled. Re-entering the camp on
+    // the same map (e.g. via the side room, then after the guardian) keeps the
+    // same displays, sold state and altars; a new map rolls fresh stock.
+    shop_floor: u32
+    map_kind: u32
+    room_cleared: u32
+    // 1 while the current combat room is a non-counting room (map kind 2 =
+    // skirmish, 3 = optional side/treasure room): its clear opens the doors but
+    // does not count as a cleared map.
+    skirmish_room: u32
+    active_mask: u32
+    enemies_left: u32
+    kills: u32
+    coins: u32
+    win: u32
+    shop_w0: u32
+    shop_w1: u32
+    shop_bought: [u32; 4]
+    cleared: u32
+    coins_earned: u32
+    kills_by: [u32; 4]
+    curse_picks: [u32; 4]
+    weapons_bought: [u32; 4]
+    downs: [u32; 4]
+    death_cause: [u32; 4]
+    death_actor: [u32; 4]
+    down_floor: [u32; 4]
+    abilities_used: [u32; 4]
+    alive_time: [f32; 4]
+    damage_dealt: [f32; 4]
+    players: [Player; 4]
+    enemies: [Enemy; 12]
+    bullets: [Bullet; 128]
+    pickups: [Pickup; 8]
+    solids: [Solid; 24]
+    covers: [Cover; 8]
+    hazards: [Hazard; 8]
+    draft_eligible: [u32; 4]
+    draft_opt0: [u32; 4]
+    draft_opt1: [u32; 4]
+    draft_opt2: [u32; 4]
+    draft_pick: [u32; 4]
+    doors: [Door; 2]
+    exit_door: u32
+    spawn_x: [f32; 4]
+    spawn_y: [f32; 4]
+}
+
+pub fn root() -> u32 { 1 }
+
+fn minf(a: f32, b: f32) -> f32 { std.f32.min(a, b) }
+fn maxf(a: f32, b: f32) -> f32 { std.f32.max(a, b) }
+fn clampf(x: f32, lo: f32, hi: f32) -> f32 { std.f32.clamp(x, lo, hi) }
+fn hypot(a: f32, b: f32) -> f32 { std.f32.hypot(a, b) }
+
+fn clamp_x(x: f32) -> f32 { clampf(x, ROOM_LEFT + 6.0, ROOM_RIGHT - 6.0) }
+fn clamp_y(y: f32) -> f32 { clampf(y, ROOM_TOP + 6.0, ROOM_BOTTOM - 6.0) }
+
+fn player_spawn_x(i: u64) -> f32 {
+    if i == 0 { 140.0 } else if i == 1 { 180.0 } else if i == 2 { 122.0 } else { 198.0 }
+}
+fn player_spawn_y(i: u64) -> f32 {
+    if i == 0 { 138.0 } else if i == 1 { 138.0 } else { 120.0 }
+}
+
+// ---------------------------------------------------------------------------
+// Content tables (the JS data layer mirrors these IDs for names and icons)
+// ---------------------------------------------------------------------------
+
+fn weapon_cd(id: u32) -> f32 {
+    if id == 1 { 0.24 } else if id == 2 { 0.40 } else if id == 3 { 0.48 } else if id == 4 { 0.14 }
+    else if id == 5 { 0.11 } else if id == 6 { 0.32 } else if id == 7 { 0.72 } else if id == 8 { 0.30 }
+    else if id == 9 { 0.22 } else if id == 10 { 0.62 } else if id == 11 { 0.42 } else if id == 12 { 0.62 }
+    else if id == 13 { 0.52 } else if id == 14 { 0.50 } else if id == 15 { 0.72 } else if id == 16 { 0.38 }
+    else if id == 17 { 0.78 } else if id == 18 { 0.86 } else if id == 19 { 0.56 } else if id == 20 { 0.92 }
+    else if id == 21 { 0.88 } else { 0.52 }
+}
+fn weapon_dmg(id: u32) -> f32 {
+    if id == 1 { 1.0 } else if id == 2 { 1.0 } else if id == 3 { 2.0 } else if id == 4 { 1.0 }
+    else if id == 5 { 1.0 } else if id == 6 { 1.0 } else if id == 7 { 3.0 } else if id == 8 { 1.0 }
+    else if id == 9 { 1.0 } else if id == 10 { 2.0 } else if id == 11 { 2.0 } else if id == 12 { 2.0 }
+    else if id == 15 { 2.0 } else if id == 18 { 3.0 } else if id == 20 { 4.0 } else if id == 21 { 2.0 } else { 1.0 }
+}
+fn weapon_speed(id: u32) -> f32 {
+    if id == 1 { 190.0 } else if id == 2 { 170.0 } else if id == 3 { 190.0 } else if id == 4 { 215.0 }
+    else if id == 5 { 225.0 } else if id == 6 { 180.0 } else if id == 7 { 0.0 } else if id == 8 { 125.0 }
+    else if id == 9 { 205.0 } else if id == 10 { 175.0 } else if id == 11 { 135.0 } else if id == 12 { 145.0 }
+    else if id == 13 { 170.0 } else if id == 14 { 125.0 } else if id == 15 { 170.0 } else if id == 16 { 120.0 }
+    else if id == 17 { 140.0 } else if id == 18 { 150.0 } else if id == 19 { 230.0 } else if id == 20 { 0.0 }
+    else if id == 21 { 160.0 } else { 170.0 }
+}
+fn weapon_life(id: u32) -> f32 {
+    if id == 1 { 1.08 } else if id == 2 { 0.52 } else if id == 3 { 1.22 } else if id == 4 { 0.91 }
+    else if id == 5 { 0.83 } else if id == 6 { 0.59 } else if id == 7 { 0.0 } else if id == 8 { 1.50 }
+    else if id == 9 { 1.03 } else if id == 10 { 1.70 } else if id == 11 { 1.50 } else if id == 12 { 1.25 }
+    else if id == 13 { 1.10 } else if id == 14 { 1.45 } else if id == 15 { 1.70 } else if id == 16 { 1.55 }
+    else if id == 17 { 1.15 } else if id == 18 { 1.05 } else if id == 19 { 0.92 } else if id == 20 { 0.0 }
+    else if id == 21 { 1.80 } else { 1.10 }
+}
+fn weapon_radius(id: u32) -> f32 {
+    if id == 1 { 2.0 } else if id == 2 { 2.2 } else if id == 3 { 3.0 } else if id == 4 { 1.8 }
+    else if id == 5 { 1.7 } else if id == 6 { 2.0 } else if id == 7 { 0.0 } else if id == 8 { 3.2 }
+    else if id == 9 { 1.9 } else if id == 10 { 2.6 } else if id == 11 { 2.4 } else if id == 12 { 3.0 }
+    else if id == 13 { 2.2 } else if id == 14 { 2.0 } else if id == 15 { 2.4 } else if id == 16 { 3.0 }
+    else if id == 17 { 2.2 } else if id == 18 { 3.6 } else if id == 19 { 1.4 } else if id == 20 { 0.0 }
+    else if id == 21 { 2.4 } else { 2.2 }
+}
+fn weapon_count(id: u32) -> u32 {
+    if id == 2 { 4 } else if id == 6 { 5 } else if id == 8 { 2 } else if id == 9 { 2 } else if id == 10 { 2 }
+    else if id == 14 || id == 15 || id == 16 || id == 17 || id == 19 { 3 } else if id == 21 { 2 } else { 1 }
+}
+fn weapon_spread(id: u32) -> f32 {
+    if id == 2 { 0.34 } else if id == 4 { 0.06 } else if id == 5 { 0.10 } else if id == 6 { 0.30 }
+    else if id == 8 { 0.12 } else if id == 9 { 0.16 } else if id == 10 { 0.38 } else if id == 14 { 0.34 }
+    else if id == 15 { 0.52 } else if id == 16 { 0.26 } else if id == 17 { 0.26 } else if id == 19 { 0.18 }
+    else if id == 21 { 0.26 } else { 0.0 }
+}
+fn weapon_price(id: u32) -> u32 {
+    if id == 5 { 16 } else if id == 6 { 18 } else if id == 7 { 22 } else if id == 8 { 16 } else if id == 9 { 18 }
+    else if id == 10 { 20 } else if id == 11 { 20 } else if id == 12 { 22 } else if id == 13 { 24 }
+    else if id == 14 { 22 } else if id == 15 { 24 } else if id == 16 { 18 } else if id == 17 { 24 }
+    else if id == 18 { 26 } else if id == 19 { 24 } else if id == 20 { 26 } else if id == 21 { 24 } else { 0 }
+}
+fn weapon_behavior(id: u32) -> u32 {
+    if id == 7 { B_MELEE } else if id == 8 { B_BOUNCE } else if id == 3 || id == 9 { B_PIERCE }
+    else if id == 10 { B_BOOMERANG } else if id == 11 { B_HOMING } else if id == 12 { B_EXPLODE }
+    else if id == 13 { B_CHAIN } else if id == 14 { B_HOMING } else if id == 15 { B_BOOMERANG }
+    else if id == 16 { B_BOUNCE } else if id == 17 { B_EXPLODE } else if id == 18 { B_EXPLODE }
+    else if id == 19 { B_PIERCE } else if id == 20 { B_MELEE } else if id == 21 { B_BOOMERANG } else { B_STD }
+}
+fn weapon_pierce(id: u32) -> u32 {
+    if id == 3 { 2 } else if id == 9 || id == 19 { 3 } else { 0 }
+}
+fn weapon_bounces(id: u32) -> u32 {
+    if id == 8 || id == 16 { 3 } else { 0 }
+}
+/// Melee reach and half-swing angle (radians). Big Stick is the wide sweep;
+/// the Frying Pan is a narrower, longer clang.
+fn weapon_reach(id: u32) -> f32 {
+    if id == 20 { 42.0 } else { 34.0 }
+}
+fn weapon_half_angle(id: u32) -> f32 {
+    if id == 20 { 0.91 } else { 1.12 }
+}
+fn ability_max_cd(id: u32) -> f32 {
+    if id == 1 { 5.0 } else if id == 2 { 6.0 } else if id == 3 { 5.0 } else if id == 4 { 6.0 }
+    else if id == 5 { 5.0 } else if id == 6 { 8.0 } else if id == 7 { 8.0 } else { 6.0 }
+}
+fn blessing2_count(pack: u32, id: u32) -> u32 {
+    if id < 9 || id > 16 { 0 } else { (pack >> ((id - 9) * 4)) & 0xf }
+}
+fn quick_wit_stacks(p: Player) -> u32 {
+    let n = blessing2_count(p.blessing_pack2, 13)
+    if n > 3 { 3 } else { n }
+}
+fn sure_footed(p: Player) -> u32 {
+    if blessing2_count(p.blessing_pack2, 14) > 0 { 1 } else { 0 }
+}
+fn heal_bonus(p: Player) -> f32 {
+    let n = blessing2_count(p.blessing_pack2, 15)
+    let c: u32 = if n > 2 { 2 } else { n }
+    c.to_f32()
+}
+fn nine_lives_max(p: Player) -> u32 {
+    let n = blessing2_count(p.blessing_pack2, 16)
+    if n > 3 { 3 } else { n }
+}
+fn slot_weapon(slot: u32) -> u32 {
+    if slot == 0 { 1 } else if slot == 1 { 2 } else if slot == 2 { 3 } else if slot == 3 { 4 }
+    else if slot == 4 { 1 } else if slot == 5 { 2 } else if slot == 6 { 3 } else { 4 }
+}
+fn slot_ability(slot: u32) -> u32 {
+    if slot < 8 { slot + 1 } else { 1 }
+}
+
+// Enemy kinds: 1 goblin, 2 imp, 3 skelet, 4 chort, 5 orc warrior, 6 orc shaman,
+// 7 necromancer, 8 slime, 9 kitsune, 10 basilisk, 11 owlbear, 12 griffin,
+// 13 king slime.
+fn enemy_max_hp(kind: u32) -> f32 {
+    if kind == 1 { 3.0 } else if kind == 2 { 3.0 } else if kind == 3 { 4.0 } else if kind == 4 { 4.0 }
+    else if kind == 5 { 8.0 } else if kind == 6 { 5.0 } else if kind == 7 { 6.0 } else if kind == 8 { 5.0 }
+    else if kind == 9 { 24.0 } else if kind == 10 { 28.0 } else if kind == 11 { 44.0 }
+    else if kind == 12 { 68.0 } else { 28.0 }
+}
+fn enemy_speed(kind: u32) -> f32 {
+    if kind == 1 { 34.0 } else if kind == 2 { 24.0 } else if kind == 3 { 23.0 } else if kind == 4 { 42.0 }
+    else if kind == 5 { 22.0 } else if kind == 6 { 22.0 } else if kind == 7 { 22.0 } else if kind == 8 { 30.0 }
+    else if kind == 9 { 34.0 } else if kind == 10 { 24.0 } else if kind == 11 { 30.0 }
+    else if kind == 12 { 36.0 } else { 27.0 }
+}
+fn enemy_radius(kind: u32) -> f32 {
+    if kind == 1 { 5.0 } else if kind == 2 { 5.0 } else if kind == 3 { 5.0 } else if kind == 4 { 5.0 }
+    else if kind == 5 { 6.0 } else if kind == 6 { 5.0 } else if kind == 7 { 5.0 } else if kind == 8 { 6.0 }
+    else if kind == 9 { 6.5 } else if kind == 10 { 7.0 } else if kind == 11 { 9.0 }
+    else if kind == 12 { 10.0 } else { 8.5 }
+}
+fn enemy_aggro(kind: u32) -> f32 {
+    if kind == 1 { 76.0 } else if kind == 2 { 88.0 } else if kind == 3 { 96.0 } else if kind == 4 { 80.0 }
+    else if kind == 5 { 68.0 } else if kind == 6 { 98.0 } else if kind == 7 { 102.0 } else if kind == 8 { 70.0 }
+    else if kind == 9 { 112.0 } else if kind == 10 { 108.0 } else if kind == 11 { 120.0 }
+    else if kind == 12 { 130.0 } else { 114.0 }
+}
+fn enemy_role(kind: u32) -> u32 {
+    // 0 melee, 1 aimed shooter, 2 spread shooter, 3 boss.
+    if kind == 2 || kind == 3 { 1 }
+    else if kind == 6 || kind == 7 || kind == 9 || kind == 10 { 2 }
+    else if kind == 11 || kind == 12 || kind == 13 { 3 }
+    else { 0 }
+}
+fn enemy_pref_min(kind: u32) -> f32 {
+    if kind == 2 { 55.0 } else if kind == 3 { 65.0 } else if kind == 6 { 60.0 } else if kind == 7 { 65.0 }
+    else if kind == 9 { 55.0 } else if kind == 10 { 62.0 } else if kind == 12 { 58.0 } else if kind == 13 { 46.0 } else { 0.0 }
+}
+fn enemy_pref_max(kind: u32) -> f32 {
+    if kind == 2 { 94.0 } else if kind == 3 { 108.0 } else if kind == 6 { 104.0 } else if kind == 7 { 110.0 }
+    else if kind == 9 { 98.0 } else if kind == 10 { 112.0 } else if kind == 12 { 122.0 } else if kind == 13 { 88.0 } else { 10.0 }
+}
+fn enemy_fire_cd(kind: u32) -> f32 {
+    if kind == 2 { 2.15 } else if kind == 3 { 2.55 } else if kind == 6 { 2.85 } else if kind == 7 { 3.25 }
+    else if kind == 9 { 2.25 } else if kind == 10 { 2.95 } else if kind == 11 { 3.85 } else if kind == 12 { 2.75 } else if kind == 13 { 2.95 } else { 99.0 }
+}
+fn enemy_bullet_speed(kind: u32) -> f32 {
+    if kind == 2 { 72.0 } else if kind == 3 { 80.0 } else if kind == 6 { 66.0 } else if kind == 7 { 62.0 }
+    else if kind == 9 { 70.0 } else if kind == 10 { 60.0 } else if kind == 11 { 58.0 } else if kind == 12 { 60.0 } else { 64.0 }
+}
+fn enemy_fan(kind: u32) -> u32 {
+    if kind == 6 || kind == 9 || kind == 11 || kind == 13 { 3 } else if kind == 7 || kind == 10 || kind == 12 { 5 } else { 1 }
+}
+fn enemy_contact_cd(kind: u32) -> f32 {
+    if kind == 4 { 0.65 } else if kind == 5 { 0.9 } else if kind == 8 { 0.9 } else if kind == 11 { 0.85 } else if kind == 12 { 0.7 } else { 0.8 }
+}
+fn enemy_coins(kind: u32) -> u32 {
+    if kind == 1 { 3 } else if kind == 2 { 4 } else if kind == 3 { 4 } else if kind == 4 { 4 }
+    else if kind == 5 { 5 } else if kind == 6 { 6 } else if kind == 7 { 6 } else if kind == 8 { 3 }
+    // Boss-only rooms pay the old room totals in one purse: 26+28+28+26+26 = 134.
+    else if kind == 9 { 28 } else if kind == 10 { 28 } else if kind == 11 { 26 } else if kind == 12 { 26 } else { 26 }
+}
+/// Moth-eaten Purse: coin rewards from kills and crates are 25% smaller
+/// (minimum 1) while any active hero in the guild carries it.
+fn purse_cursed(g: Game) -> u32 {
+    for i in 0..MAX_PLAYERS {
+        if g.players[i].active != 0 && (g.players[i].curse_mask & CURSE_PURSE) != 0 { return 1 }
+    }
+    0
+}
+fn coin_cut(g: Game, base: u32) -> u32 {
+    if purse_cursed(g) == 0 { return base }
+    let cut: u32 = base * 3 / 4
+    if cut == 0 { 1 } else { cut }
+}
+fn enemy_elite(kind: u32) -> u32 {
+    if kind >= 9 { 1 } else { 0 }
+}
+
+// ---------------------------------------------------------------------------
+// Boss phases
+// ---------------------------------------------------------------------------
+
+fn enemy_bullet_style(kind: u32) -> u32 {
+    if kind == 9 { STYLE_FOX } else if kind == 10 { STYLE_STONE } else if kind == 11 { STYLE_RAGE } else if kind == 12 { STYLE_STORM } else if kind == 13 { STYLE_GOO } else { 0 }
+}
+
+/// Bosses have 2 phases; the Griffin has 3. Everything else has none.
+fn boss_max_phases(kind: u32) -> u32 {
+    if kind == 12 { 3 } else if kind >= 9 { 2 } else { 0 }
+}
+
+/// HP fraction below which the boss enters the next phase.
+fn boss_phase_threshold(kind: u32, phase: u32) -> f32 {
+    if kind == 12 {
+        if phase == 1 { 0.66 } else { 0.33 }
+    } else { 0.5 }
+}
+
+fn boss_initial_special_cd(kind: u32) -> f32 {
+    if kind == 9 { 2.4 } else if kind == 10 { 3.0 } else if kind == 11 { 2.8 } else if kind == 12 { 2.6 } else if kind == 13 { 2.2 } else { 0.0 }
+}
+
+/// Windup states are committed telegraphs: the boss is briefly untouchable while
+/// the attack is locked in, so every phase's signature move always gets to resolve.
+fn boss_windup(kind: u32, special: u32) -> u32 {
+    if kind == 9 { if special == 1 { 1 } else { 0 } }
+    else if kind == 10 { if special == 1 { 1 } else { 0 } }
+    else if kind == 11 { if special == 1 || special == 3 { 1 } else { 0 } }
+    else if kind == 12 { if special == 1 || special == 3 { 1 } else { 0 } }
+    else if kind == 13 { if special == 1 { 1 } else { 0 } }
+    else { 0 }
+}
+
+// ---------------------------------------------------------------------------
+// RNG and low-level helpers
+// ---------------------------------------------------------------------------
+
+@overflow(wrap)
+fn Game.roll(mut g: Game) -> f32 {
+    g.rng = g.rng * 1664525 + 1013904223
+    (g.rng >> 8).to_f32() / 16777216.0
+}
+
+fn point_in_rect(x: f32, y: f32, rx: f32, ry: f32, rw: f32, rh: f32) -> u32 {
+    if x >= rx && x <= rx + rw && y >= ry && y <= ry + rh { 1 } else { 0 }
+}
+
+fn Game.point_in_solid(g: Game, x: f32, y: f32) -> u32 {
+    for s in 0..MAX_SOLIDS {
+        if g.solids[s].active != 0 {
+            if point_in_rect(x, y, g.solids[s].x, g.solids[s].y, g.solids[s].w, g.solids[s].h) != 0 { return 1 }
+        }
+    }
+    0
+}
+
+/// 0 = none, otherwise cover index + 1.
+fn Game.cover_at(g: Game, x: f32, y: f32) -> u32 {
+    for c in 0..MAX_COVERS {
+        if g.covers[c].active != 0 {
+            if point_in_rect(x, y, g.covers[c].x, g.covers[c].y, g.covers[c].w, g.covers[c].h) != 0 { return c.to_u32() + 1 }
+        }
+    }
+    0
+}
+
+fn circle_hits_rect(x: f32, y: f32, r: f32, rx: f32, ry: f32, rw: f32, rh: f32) -> u32 {
+    let cx = clampf(x, rx, rx + rw)
+    let cy = clampf(y, ry, ry + rh)
+    let dx = x - cx
+    let dy = y - cy
+    if dx * dx + dy * dy < r * r { 1 } else { 0 }
+}
+
+fn Game.blocked(g: Game, x: f32, y: f32, r: f32) -> u32 {
+    if x - r < ROOM_LEFT || x + r > ROOM_RIGHT || y - r < ROOM_TOP || y + r > ROOM_BOTTOM { return 1 }
+    // Closed exit doors are physical barriers until the room is cleared.
+    for d in 0..MAX_DOORS {
+        if g.doors[d].active != 0 && g.doors[d].open == 0 {
+            if circle_hits_rect(x, y, r, g.doors[d].x, g.doors[d].y, g.doors[d].w, g.doors[d].h) != 0 { return 1 }
+        }
+    }
+    for s in 0..MAX_SOLIDS {
+        if g.solids[s].active != 0 {
+            if circle_hits_rect(x, y, r, g.solids[s].x, g.solids[s].y, g.solids[s].w, g.solids[s].h) != 0 { return 1 }
+        }
+    }
+    for c in 0..MAX_COVERS {
+        if g.covers[c].active != 0 {
+            if circle_hits_rect(x, y, r, g.covers[c].x, g.covers[c].y, g.covers[c].w, g.covers[c].h) != 0 { return 1 }
+        }
+    }
+    0
+}
+
+/// Sampled line of sight against solid blockers and standing destructible cover.
+fn Game.los_clear(g: Game, x1: f32, y1: f32, x2: f32, y2: f32) -> u32 {
+    let dx = x2 - x1
+    let dy = y2 - y1
+    for s in 1..48 {
+        let t = s.to_f32() / 48.0
+        let px = x1 + dx * t
+        let py = y1 + dy * t
+        if g.point_in_solid(px, py) != 0 { return 0 }
+        if g.cover_at(px, py) != 0 { return 0 }
+    }
+    1
+}
+
+fn Game.hazard_here(g: Game, x: f32, y: f32, kind: u32) -> u32 {
+    for h in 0..MAX_HAZARDS {
+        if g.hazards[h].active != 0 && g.hazards[h].kind == kind {
+            if point_in_rect(x, y, g.hazards[h].x, g.hazards[h].y, g.hazards[h].w, g.hazards[h].h) != 0 { return 1 }
+        }
+    }
+    0
+}
+
+fn Game.alive_count(g: Game) -> u32 {
+    let n: u32 = 0
+    for i in 0..MAX_PLAYERS {
+        let p = g.players[i]
+        if p.active != 0 && p.hp > 0.0 { n += 1 }
+    }
+    n
+}
+
+// ---------------------------------------------------------------------------
+// Players
+// ---------------------------------------------------------------------------
+
+fn Game.spawn_player(mut g: Game, i: u64, active: u32) {
+    g.players[i] = Player {
+        active: active,
+        x: g.spawn_x[i],
+        y: g.spawn_y[i],
+        hp: 3.0,
+        max_hp: 3.0,
+        aim_x: 0.0,
+        aim_y: -1.0,
+        face: FACE_UP,
+        moving: 0,
+        anim_t: 0.0,
+        fire_cd: 0.0,
+        ability_cd: 0.0,
+        ability_pulse: 0.0,
+        hit_flash: 0.0,
+        invuln_t: 0.0,
+        attack_t: 0.0,
+        zoomies_t: 0.0,
+        hazard_cd: 0.0,
+        curse_mask: 0,
+        blessing_pack: 0,
+        blessing_pack2: 0,
+        risk: 0,
+        mirror_t: 0.0,
+        shield: 0,
+        speed: 78.0,
+        pickup_bonus: 0.0,
+        fire_mult: 1.0,
+        shot_mult: 1.0,
+        dmg_bonus: 0.0,
+        radius_bonus: 0.0,
+        weapon_id: slot_weapon(i.to_u32()),
+        ability_id: slot_ability(i.to_u32()),
+        slow_t: 0.0,
+        lives: 0,
+    }
+}
+
+fn Game.hurt_player(mut g: Game, i: u64, amount: f32, cause: u32, actor: u32) {
+    if g.players[i].active == 0 || g.players[i].hp <= 0.0 || g.players[i].invuln_t > 0.0 { return }
+    if g.players[i].shield > 0 {
+        g.players[i].shield -= 1
+        g.players[i].hit_flash = 0.2
+        g.players[i].invuln_t = 0.55
+        return
+    }
+    // Nine Lives: a lethal hit is caught at 1 heart and consumes one charge.
+    if g.players[i].hp - amount <= 0.0 && g.players[i].lives > 0 {
+        g.players[i].lives -= 1
+        g.players[i].hp = 1.0
+        g.players[i].hit_flash = 0.25
+        g.players[i].invuln_t = 1.0
+        return
+    }
+    g.players[i].hp = maxf(g.players[i].hp - amount, 0.0)
+    g.players[i].hit_flash = 0.25
+    g.players[i].invuln_t = 0.65
+    if g.players[i].hp <= 0.0 {
+        g.downs[i] += 1
+        g.death_cause[i] = cause
+        g.death_actor[i] = actor
+        g.down_floor[i] = g.floor
+    }
+}
+
+fn Game.apply_curse(mut g: Game, i: u64, kind: u32) {
+    g.curse_picks[i] += 1
+    if kind == 1 {
+        g.players[i].curse_mask = g.players[i].curse_mask | CURSE_FLUTE
+        g.players[i].risk += 2
+    } else if kind == 2 {
+        g.players[i].curse_mask = g.players[i].curse_mask | CURSE_MIRROR
+        g.players[i].risk += 2
+        g.players[i].mirror_t = 2.4
+    } else if kind == 3 {
+        g.players[i].curse_mask = g.players[i].curse_mask | CURSE_HEAVY
+        g.players[i].risk += 2
+    } else if kind == 4 {
+        g.players[i].curse_mask = g.players[i].curse_mask | CURSE_TRIGGER
+        g.players[i].risk += 2
+    } else if kind == 5 {
+        g.players[i].curse_mask = g.players[i].curse_mask | CURSE_DULL
+        g.players[i].risk += 2
+    } else if kind == 6 {
+        g.players[i].curse_mask = g.players[i].curse_mask | CURSE_FUSE
+        g.players[i].risk += 2
+    } else if kind == 7 {
+        g.players[i].curse_mask = g.players[i].curse_mask | CURSE_PURSE
+        g.players[i].risk += 2
+    } else if kind == 8 {
+        g.players[i].curse_mask = g.players[i].curse_mask | CURSE_BUTTER
+        g.players[i].risk += 2
+    }
+    g.players[i].ability_pulse = 0.25
+}
+
+fn Game.bump_blessing_count(mut g: Game, i: u64, b: u32) {
+    // Four bits per blessing in the blessing_pack field.
+    if b == 1 { g.players[i].blessing_pack += 1 }
+    else if b == 2 { g.players[i].blessing_pack += 16 }
+    else if b == 3 { g.players[i].blessing_pack += 256 }
+    else if b == 4 { g.players[i].blessing_pack += 4096 }
+    else if b == 5 { g.players[i].blessing_pack += 65536 }
+    else if b == 6 { g.players[i].blessing_pack += 1048576 }
+    else if b == 7 { g.players[i].blessing_pack += 16777216 }
+    else if b == 8 { g.players[i].blessing_pack += 268435456 }
+    else if b == 9 { g.players[i].blessing_pack2 += 1 }
+    else if b == 10 { g.players[i].blessing_pack2 += 16 }
+    else if b == 11 { g.players[i].blessing_pack2 += 256 }
+    else if b == 12 { g.players[i].blessing_pack2 += 4096 }
+    // Blessings 13-16 use the high 16 bits of blessing_pack2.
+    else if b == 13 { g.players[i].blessing_pack2 += 65536 }
+    else if b == 14 { g.players[i].blessing_pack2 += 1048576 }
+    else if b == 15 { g.players[i].blessing_pack2 += 16777216 }
+    else if b == 16 { g.players[i].blessing_pack2 += 268435456 }
+}
+
+fn Game.apply_blessing(mut g: Game, i: u64, b: u32) {
+    if b == 1 {
+        g.players[i].max_hp += 1.0
+        g.players[i].hp = minf(g.players[i].hp + 1.0, g.players[i].max_hp)
+    } else if b == 2 {
+        g.players[i].speed = minf(g.players[i].speed * 1.15, 130.0)
+    } else if b == 3 {
+        g.players[i].shot_mult = minf(g.players[i].shot_mult * 1.25, 2.0)
+    } else if b == 4 {
+        g.players[i].fire_mult = maxf(g.players[i].fire_mult * 0.78, 0.35)
+    } else if b == 5 {
+        g.players[i].dmg_bonus += 1.0
+        g.players[i].radius_bonus = minf(g.players[i].radius_bonus + 0.6, 2.4)
+    } else if b == 6 {
+        g.players[i].shield += 1
+    } else if b == 7 {
+        g.players[i].shield += 2
+    } else if b == 8 {
+        g.players[i].shot_mult = minf(g.players[i].shot_mult * 1.15, 2.0)
+        g.players[i].speed = minf(g.players[i].speed * 1.10, 130.0)
+    } else if b == 9 {
+        // Warm Milk: immediate heal; it does not raise the heart cap. Second
+        // Helping adds +1 heart per stack (max +2).
+        g.players[i].hp = minf(g.players[i].hp + 2.0 + heal_bonus(g.players[i]), g.players[i].max_hp)
+    } else if b == 10 {
+        // Magnet Paws: +20px pickup reach per stack, capped at +60px.
+        g.players[i].pickup_bonus = minf(g.players[i].pickup_bonus + 20.0, 60.0)
+    } else if b == 11 {
+        // Fury is evaluated dynamically in movement/fire (below half health).
+    } else if b == 12 {
+        // Glass Cannon: +2 damage and fatter shots, at the cost of one heart.
+        g.players[i].max_hp = maxf(g.players[i].max_hp - 1.0, 1.0)
+        g.players[i].hp = minf(g.players[i].hp, g.players[i].max_hp)
+        g.players[i].dmg_bonus += 2.0
+        g.players[i].radius_bonus = minf(g.players[i].radius_bonus + 0.8, 2.4)
+    } else if b == 13 {
+        // Quick Wit: dynamic ability-cooldown reduction (activate_ability).
+    } else if b == 14 {
+        // Sure Footed: dynamic slow immunity (mire + stone shards).
+    } else if b == 15 {
+        // Second Helping: dynamic heal bonus (Warm Milk, First Aid, camp revive).
+    } else if b == 16 {
+        // Nine Lives: the new stack is usable immediately on the current map.
+        let total = blessing2_count(g.players[i].blessing_pack2, 16) + 1
+        g.players[i].lives = if total > 3 { 3 } else { total }
+    }
+    g.bump_blessing_count(i, b)
+}
+
+fn Game.ability_cooldown(id: u32) -> f32 { ability_max_cd(id) }
+
+fn Game.spawn_bullet(mut g: Game, owner: u32, source_kind: u32, x: f32, y: f32, dx: f32, dy: f32, speed: f32, life: f32, dmg: f32, radius: f32) -> u32 {
+    for b in 0..MAX_BULLETS {
+        if g.bullets[b].active == 0 {
+            g.bullets[b].active = 1
+            g.bullets[b].owner = owner
+            g.bullets[b].source_kind = source_kind
+            g.bullets[b].x = x
+            g.bullets[b].y = y
+            g.bullets[b].vx = dx * speed
+            g.bullets[b].vy = dy * speed
+            g.bullets[b].life = life
+            g.bullets[b].dmg = dmg
+            g.bullets[b].radius = radius
+            g.bullets[b].behavior = B_STD
+            g.bullets[b].pierce = 0
+            g.bullets[b].bounces = 0
+            g.bullets[b].hit_mask = 0
+            g.bullets[b].returning = 0
+            g.bullets[b].age = 0.0
+            return b.to_u32() + 1
+        }
+    }
+    0
+}
+
+fn Game.spawn_enemy_bullet(mut g: Game, kind: u32, x: f32, y: f32, dx: f32, dy: f32, speed: f32, life: f32, dmg: f32, radius: f32, style: u32) -> u32 {
+    let ok = g.spawn_bullet(ENEMY_BULLET_OWNER, kind, x, y, dx, dy, speed, life, dmg, radius)
+    if ok != 0 { g.bullets[(ok - 1).to_u64()].behavior = style }
+    ok
+}
+
+fn Game.fire_weapon(mut g: Game, i: u64) {
+    let p = g.players[i]
+    let wid = p.weapon_id
+    let behavior = weapon_behavior(wid)
+    let dmg = weapon_dmg(wid) + p.dmg_bonus
+    // Dull Claws: weapon hits (ranged and melee) deal 1 less, minimum 1.
+    // Ability damage (Pounce, Hairball, Snipe, etc.) is unaffected.
+    if (p.curse_mask & CURSE_DULL) != 0 { dmg = maxf(dmg - 1.0, 1.0) }
+    if behavior == B_MELEE {
+        g.melee_swing(i, dmg)
+        return
+    }
+    let base = p.aim_y.atan2(p.aim_x)
+    let count = weapon_count(wid)
+    let spread = weapon_spread(wid)
+    let speed = weapon_speed(wid) * p.shot_mult
+    let life = weapon_life(wid) * p.shot_mult
+    let radius = weapon_radius(wid) + p.radius_bonus
+    let pierce = weapon_pierce(wid)
+    let bounces = weapon_bounces(wid)
+    let k: u32 = 0
+    while k < count {
+        let offset: f32 = 0.0
+        if count == 1 {
+            if spread > 0.0 { offset = (g.roll() - 0.5) * 2.0 * spread }
+        } else {
+            offset = spread * (k.to_f32() - (count.to_f32() - 1.0) / 2.0)
+        }
+        let ang = base + offset
+        let dx = ang.cos()
+        let dy = ang.sin()
+        let slot = g.spawn_bullet(i.to_u32(), 0, p.x + dx * 9.0, p.y + dy * 9.0, dx, dy, speed, life, dmg, radius)
+        if slot == 0 { break }
+        let bi = (slot - 1).to_u64()
+        g.bullets[bi].behavior = behavior
+        g.bullets[bi].pierce = pierce
+        g.bullets[bi].bounces = bounces
+        k += 1
+    }
+}
+
+/// Big Stick: a wide, short arc sweep. Hits every enemy (and crate) in front.
+fn Game.melee_swing(mut g: Game, i: u64, dmg: f32) {
+    let p = g.players[i]
+    let reach: f32 = weapon_reach(p.weapon_id)
+    let half_angle: f32 = weapon_half_angle(p.weapon_id)
+    let min_dot = half_angle.cos()
+    for e in 0..MAX_ENEMIES {
+        if g.enemies[e].active == 0 { continue }
+        let dx = g.enemies[e].x - p.x
+        let dy = g.enemies[e].y - p.y
+        let dist = hypot(dx, dy)
+        if dist > reach + g.enemies[e].radius { continue }
+        if dist > 0.001 && (dx * p.aim_x + dy * p.aim_y) / dist < min_dot { continue }
+        if g.los_clear(p.x, p.y, g.enemies[e].x, g.enemies[e].y) != 0 {
+            g.hurt_enemy(e, dmg, i.to_u32())
+        }
+    }
+    for c in 0..MAX_COVERS {
+        if g.covers[c].active == 0 { continue }
+        let cx = g.covers[c].x + g.covers[c].w * 0.5
+        let cy = g.covers[c].y + g.covers[c].h * 0.5
+        let dx = cx - p.x
+        let dy = cy - p.y
+        let dist = hypot(dx, dy)
+        if dist > reach + 8.0 { continue }
+        if dist > 0.001 && (dx * p.aim_x + dy * p.aim_y) / dist < min_dot { continue }
+        g.damage_cover(c, dmg)
+    }
+}
+
+fn Game.activate_ability(mut g: Game, i: u64) {
+    let p = g.players[i]
+    let aid = p.ability_id
+    g.abilities_used[i] += 1
+    if aid == 1 {
+        // Pounce: a collision-checked dash toward the aim direction, then a small landing hit.
+        let sx = p.x
+        let sy = p.y
+        for s in 0..12 {
+            let nx = sx + p.aim_x * 4.0
+            let ny = sy + p.aim_y * 4.0
+            if g.blocked(nx, ny, 4.0) != 0 { break }
+            sx = nx
+            sy = ny
+        }
+        g.players[i].x = sx
+        g.players[i].y = sy
+        g.players[i].invuln_t = maxf(g.players[i].invuln_t, 0.38)
+        g.players[i].ability_cd = ability_max_cd(1)
+        g.players[i].ability_pulse = 0.25
+        g.players[i].attack_t = 0.22
+        for e in 0..MAX_ENEMIES {
+            if g.enemies[e].active == 0 { continue }
+            let dx = g.enemies[e].x - sx
+            let dy = g.enemies[e].y - sy
+            if hypot(dx, dy) <= 15.0 + g.enemies[e].radius {
+                if g.los_clear(sx, sy, g.enemies[e].x, g.enemies[e].y) != 0 {
+                    g.hurt_enemy(e, 2.0, i.to_u32())
+                }
+            }
+        }
+    } else if aid == 2 {
+        // Hairball: a fan of slow heavy shots.
+        let base = p.aim_y.atan2(p.aim_x)
+        let k: u32 = 0
+        while k < 5 {
+            let offset = 0.28 * (k.to_f32() - 2.0)
+            let ang = base + offset
+            let dx = ang.cos()
+            let dy = ang.sin()
+            let ok = g.spawn_bullet(i.to_u32(), 0, p.x + dx * 9.0, p.y + dy * 9.0, dx, dy, 140.0, 1.00, 2.0, 2.8)
+            if ok == 0 { break }
+            k += 1
+        }
+        g.players[i].ability_cd = ability_max_cd(2)
+        g.players[i].ability_pulse = 0.25
+        g.players[i].attack_t = 0.24
+    } else if aid == 3 {
+        // Bark: a shockwave with the 50% friendly-fire share.
+        g.shock(i, p.x, p.y, 34.0, 2.0, 1.0, 1.0, 4, 5)
+        g.players[i].ability_cd = ability_max_cd(3)
+        g.players[i].ability_pulse = 0.25
+        g.players[i].attack_t = 0.2
+    } else if aid == 4 {
+        // Zoomies: brief speed and fire-rate boost.
+        g.players[i].zoomies_t = 3.0
+        g.players[i].ability_cd = ability_max_cd(4)
+        g.players[i].ability_pulse = 0.25
+    } else if aid == 5 {
+        // Snipe: one fast piercing bolt (3 damage, passes through 2 enemies).
+        let dx = p.aim_x
+        let dy = p.aim_y
+        let slot = g.spawn_bullet(i.to_u32(), 0, p.x + dx * 9.0, p.y + dy * 9.0, dx, dy, 260.0, 1.15, 3.0, 2.6)
+        if slot != 0 {
+            let bi = (slot - 1).to_u64()
+            g.bullets[bi].behavior = B_PIERCE
+            g.bullets[bi].pierce = 2
+        }
+        g.players[i].ability_cd = ability_max_cd(5)
+        g.players[i].ability_pulse = 0.25
+        g.players[i].attack_t = 0.2
+    } else if aid == 6 {
+        // First Aid: heal self 2 hearts and living guildmates within 70px by 1.
+        // Second Helping (caster's stacks) adds +1 heart per stack, max +2.
+        let px = p.x
+        let py = p.y
+        let bonus = heal_bonus(p)
+        for j in 0..MAX_PLAYERS {
+            if g.players[j].active == 0 || g.players[j].hp <= 0.0 { continue }
+            let d = hypot(g.players[j].x - px, g.players[j].y - py)
+            let amt: f32 = if j == i { 2.0 + bonus } else if d <= 70.0 { 1.0 + bonus } else { 0.0 }
+            if amt > 0.0 {
+                g.players[j].hp = minf(g.players[j].hp + amt, g.players[j].max_hp)
+            }
+        }
+        g.players[i].ability_cd = ability_max_cd(6)
+        g.players[i].ability_pulse = 0.25
+        g.players[i].attack_t = 0.15
+    } else if aid == 7 {
+        // Watchdog: a shield for the watcher and guildmates within 64px, plus a
+        // short 1-damage sting to enemies within 40px (no friendly fire).
+        let px = p.x
+        let py = p.y
+        for j in 0..MAX_PLAYERS {
+            if g.players[j].active == 0 || g.players[j].hp <= 0.0 { continue }
+            let d = hypot(g.players[j].x - px, g.players[j].y - py)
+            if j == i || d <= 64.0 {
+                g.players[j].shield += 1
+            }
+        }
+        g.shock(i, px, py, 40.0, 1.0, 0.0, 0.0, 4, 5)
+        g.players[i].ability_cd = ability_max_cd(7)
+        g.players[i].ability_pulse = 0.25
+        g.players[i].attack_t = 0.2
+    } else {
+        // Tail Spin: a ring of eight pellets in every direction.
+        let k: u32 = 0
+        while k < 8 {
+            let ang = TAU * k.to_f32() / 8.0
+            let dx = ang.cos()
+            let dy = ang.sin()
+            let ok = g.spawn_bullet(i.to_u32(), 0, p.x + dx * 9.0, p.y + dy * 9.0, dx, dy, 175.0, 0.78, 1.0, 1.9)
+            if ok == 0 { break }
+            k += 1
+        }
+        g.players[i].ability_cd = ability_max_cd(8)
+        g.players[i].ability_pulse = 0.25
+        g.players[i].attack_t = 0.2
+    }
+    // Short Fuse: every ability recharges 35% slower while carried.
+    if (g.players[i].curse_mask & CURSE_FUSE) != 0 { g.players[i].ability_cd *= 1.35 }
+    // Quick Wit: -15% ability cooldown per stack, capped at 3 stacks (-45%).
+    let qw = quick_wit_stacks(p)
+    if qw > 0 { g.players[i].ability_cd *= 1.0 - 0.15 * qw.to_f32() }
+}
+
+// ---------------------------------------------------------------------------
+// Enemies and covers
+// ---------------------------------------------------------------------------
+
+fn Game.spawn_weapon_drop(mut g: Game, x: f32, y: f32) {
+    let wid = 5 + (g.roll() * 17.0).to_u32() % 17
+    for k in 0..MAX_PICKUPS {
+        if g.pickups[k].active == 0 {
+            g.pickups[k].active = 1
+            g.pickups[k].kind = 100 + wid
+            g.pickups[k].x = clamp_x(x)
+            g.pickups[k].y = clamp_y(y)
+            g.pickups[k].t = 0.0
+            return
+        }
+    }
+}
+
+fn Game.damage_cover(mut g: Game, c: u64, amount: f32) {
+    if g.covers[c].active == 0 { return }
+    g.covers[c].hp -= amount
+    if g.covers[c].hp <= 0.0 {
+        let cx = g.covers[c].x + g.covers[c].w * 0.5
+        let cy = g.covers[c].y + g.covers[c].h * 0.5
+        g.covers[c].active = 0
+        let reward = coin_cut(g, 2)
+        g.coins += reward
+        g.coins_earned += reward
+        if g.roll() < 0.08 { g.spawn_weapon_drop(cx, cy) }
+    }
+}
+
+fn Game.hurt_enemy(mut g: Game, e: u64, amount: f32, source: u32) {
+    if g.enemies[e].active == 0 { return }
+    // Phase shifts are a short, readable invulnerable beat.
+    if g.enemies[e].shift_t > 0.0 { return }
+    let kind = g.enemies[e].kind
+    if boss_windup(kind, g.enemies[e].special_kind) != 0 { return }
+    g.enemies[e].hp -= amount
+    g.enemies[e].hit_flash = 0.14
+    g.enemies[e].aggro = 1
+    if source < 4 { g.enemies[e].target = source }
+    if source < 4 {
+        let si = source.to_u64()
+        g.damage_dealt[si] += amount
+    }
+    // Bosses gate each phase: a big hit can never skip a phase or kill a boss early.
+    let max_phases = boss_max_phases(kind)
+    if max_phases > 1 && g.enemies[e].phase < max_phases {
+        let threshold = g.enemies[e].max_hp * boss_phase_threshold(kind, g.enemies[e].phase)
+        if g.enemies[e].hp <= threshold {
+            g.enemies[e].hp = threshold
+            g.enemies[e].phase += 1
+            g.enemies[e].shift_t = 1.05
+            g.enemies[e].special_kind = 0
+            g.enemies[e].special_t = 0.0
+            g.enemies[e].special_cd = 0.55
+            g.enemies[e].fire_cd = 1.0
+            g.enemies[e].attack_t = 0.0
+            g.enemies[e].hit_cd = 0.0
+            g.enemies[e].special_dir = 0.0
+            g.enemies[e].special_chain = 0
+            // Clear this boss's lingering shots so the next phase opens on a clean read.
+            for b in 0..MAX_BULLETS {
+                if g.bullets[b].active != 0 && g.bullets[b].owner == ENEMY_BULLET_OWNER && g.bullets[b].source_kind == kind {
+                    g.bullets[b].active = 0
+                }
+            }
+        }
+    }
+    if g.enemies[e].hp <= 0.0 {
+        let ex = g.enemies[e].x
+        let ey = g.enemies[e].y
+        g.enemies[e].active = 0
+        if g.enemies_left > 0 { g.enemies_left -= 1 }
+        g.kills += 1
+        let reward = coin_cut(g, enemy_coins(kind))
+        g.coins += reward
+        g.coins_earned += reward
+        if source < 4 { g.kills_by[source.to_u64()] += 1 }
+        if enemy_elite(kind) != 0 {
+            if g.roll() < 0.22 { g.spawn_weapon_drop(ex, ey) }
+        }
+    }
+}
+
+fn Game.fan_enemy_bullets(mut g: Game, e: u64, tx: f32, ty: f32) {
+    let kind = g.enemies[e].kind
+    let n = enemy_fan(kind)
+    let base = (ty - g.enemies[e].y).atan2(tx - g.enemies[e].x)
+    let speed = enemy_bullet_speed(kind)
+    let ex = g.enemies[e].x
+    let ey = g.enemies[e].y
+    let k: u32 = 0
+    // Wider spacing keeps the five-shot fan readable and lets a 78px/s hero
+    // weave between the gaps; three-shot fans get a little more breathing room too.
+    let spacing = if n >= 5 { 0.30 } else { 0.26 }
+    while k < n {
+        let offset = if n > 1 { spacing * (k.to_f32() - (n.to_f32() - 1.0) / 2.0) } else { 0.0 }
+        let ang = base + offset
+        let dx = ang.cos()
+        let dy = ang.sin()
+        let ok = g.spawn_enemy_bullet(kind, ex + dx * 7.0, ey + dy * 7.0, dx, dy, speed, 2.8, 1.0, 2.0, enemy_bullet_style(kind))
+        if ok == 0 { break }
+        k += 1
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Boss state machines
+// ---------------------------------------------------------------------------
+
+fn Game.move_enemy_dir(mut g: Game, e: u64, dirx: f32, diry: f32, speed: f32, step: f32) -> u32 {
+    let ex = g.enemies[e].x
+    let ey = g.enemies[e].y
+    let tx = ex + dirx * speed * step
+    let ty = ey + diry * speed * step
+    let moved: u32 = 0
+    if g.blocked(tx, ey, g.enemies[e].radius) == 0 { g.enemies[e].x = tx; moved = 1 }
+    if g.blocked(g.enemies[e].x, ty, g.enemies[e].radius) == 0 { g.enemies[e].y = ty; moved = 1 }
+    g.enemies[e].moving = moved
+    moved
+}
+
+/// Contact damage against any living hero in reach, respecting the boss hit cooldown.
+fn Game.boss_contact(mut g: Game, e: u64, extra: f32, cause: u32) {
+    if g.enemies[e].hit_cd > 0.0 { return }
+    let kind = g.enemies[e].kind
+    let reach = g.enemies[e].radius + extra
+    let ex = g.enemies[e].x
+    let ey = g.enemies[e].y
+    for i in 0..MAX_PLAYERS {
+        let p = g.players[i]
+        if p.active == 0 || p.hp <= 0.0 { continue }
+        if hypot(p.x - ex, p.y - ey) <= reach {
+            g.hurt_player(i, 1.0, cause, kind)
+            g.enemies[e].hit_cd = enemy_contact_cd(kind)
+            break
+        }
+    }
+}
+
+fn Game.boss_fan(mut g: Game, e: u64, base: f32, n: u32, spacing: f32, speed: f32, life: f32, radius: f32, style: u32) {
+    let kind = g.enemies[e].kind
+    let ex = g.enemies[e].x
+    let ey = g.enemies[e].y
+    let k: u32 = 0
+    while k < n {
+        let offset = spacing * (k.to_f32() - (n.to_f32() - 1.0) * 0.5)
+        let ang = base + offset
+        let dx = ang.cos()
+        let dy = ang.sin()
+        let ok = g.spawn_enemy_bullet(kind, ex + dx * 7.0, ey + dy * 7.0, dx, dy, speed, life, 1.0, radius, style)
+        if ok == 0 { break }
+        k += 1
+    }
+}
+
+fn Game.boss_ring(mut g: Game, e: u64, count: u32, offset: f32, speed: f32, life: f32, radius: f32, style: u32) {
+    let kind = g.enemies[e].kind
+    let ex = g.enemies[e].x
+    let ey = g.enemies[e].y
+    let k: u32 = 0
+    while k < count {
+        let ang = offset + TAU * k.to_f32() / count.to_f32()
+        let dx = ang.cos()
+        let dy = ang.sin()
+        let ok = g.spawn_enemy_bullet(kind, ex + dx * 7.0, ey + dy * 7.0, dx, dy, speed, life, 1.0, radius, style)
+        if ok == 0 { break }
+        k += 1
+    }
+}
+
+/// Radial burst around an arbitrary point (the Griffin's storm strikes).
+fn Game.boss_ring_at(mut g: Game, e: u64, x: f32, y: f32, count: u32, offset: f32, speed: f32, life: f32, radius: f32, style: u32) {
+    let kind = g.enemies[e].kind
+    let k: u32 = 0
+    while k < count {
+        let ang = offset + TAU * k.to_f32() / count.to_f32()
+        let dx = ang.cos()
+        let dy = ang.sin()
+        let ok = g.spawn_enemy_bullet(kind, x + dx * 5.0, y + dy * 5.0, dx, dy, speed, life, 1.0, radius, style)
+        if ok == 0 { break }
+        k += 1
+    }
+}
+
+fn Game.boss_victim(g: Game, avoid: u32) -> u32 {
+    if avoid < 4 {
+        let p = g.players[avoid.to_u64()]
+        if p.active != 0 && p.hp > 0.0 { return avoid }
+    }
+    for i in 0..MAX_PLAYERS {
+        let p = g.players[i]
+        if p.active != 0 && p.hp > 0.0 { return i.to_u32() }
+    }
+    4
+}
+
+fn Game.boss_victim_other(g: Game, avoid: u32) -> u32 {
+    for i in 0..MAX_PLAYERS {
+        let p = g.players[i]
+        if p.active != 0 && p.hp > 0.0 && i.to_u32() != avoid { return i.to_u32() }
+    }
+    g.boss_victim(avoid)
+}
+
+fn Game.start_boss_lightning(mut g: Game, e: u64, victim: u32, windup: f32) {
+    if victim >= 4 { return }
+    let p = g.players[victim.to_u64()]
+    if p.active == 0 || p.hp <= 0.0 { return }
+    g.enemies[e].special_kind = 3
+    g.enemies[e].special_x = p.x
+    g.enemies[e].special_y = p.y
+    g.enemies[e].special_t = windup
+}
+
+fn Game.boss_tick(mut g: Game, e: u64, target: u32, tx: f32, ty: f32, dist: f32, los: u32, step: f32) {
+    let kind = g.enemies[e].kind
+    let ex = g.enemies[e].x
+    let ey = g.enemies[e].y
+    // Face the current target (4-dir sprites); aimed attacks use their own angle.
+    if (tx - ex).abs() > (ty - ey).abs() {
+        g.enemies[e].face = if tx < ex { FACE_LEFT } else { FACE_RIGHT }
+    } else {
+        g.enemies[e].face = if ty < ey { FACE_UP } else { FACE_DOWN }
+    }
+    g.enemies[e].special_cd = maxf(g.enemies[e].special_cd - step, 0.0)
+    if g.enemies[e].shift_t > 0.0 {
+        g.enemies[e].shift_t = maxf(g.enemies[e].shift_t - step, 0.0)
+        g.enemies[e].attack_t = 0.32
+        g.enemies[e].hit_flash = 0.35
+        g.enemies[e].moving = 0
+        return
+    }
+    if g.enemies[e].special_kind != 0 {
+        // Hold the attack pose for the whole windup/active special.
+        g.enemies[e].attack_t = 0.34
+        g.enemies[e].special_t = maxf(g.enemies[e].special_t - step, 0.0)
+    }
+    if kind == 9 {
+        g.boss_kitsune(e, target, tx, ty, dist, los, step)
+    } else if kind == 10 {
+        g.boss_basilisk(e, target, tx, ty, dist, los, step)
+    } else if kind == 11 {
+        g.boss_owlbear(e, target, tx, ty, dist, los, step)
+    } else if kind == 12 {
+        g.boss_griffin(e, target, tx, ty, dist, los, step)
+    } else {
+        g.boss_king_slime(e, target, tx, ty, dist, los, step)
+    }
+}
+
+fn Game.boss_kitsune(mut g: Game, e: u64, target: u32, tx: f32, ty: f32, dist: f32, los: u32, step: f32) {
+    let phase = g.enemies[e].phase
+    if g.enemies[e].special_kind == 1 {
+        // Blink windup: a foxfire ring marks the destination, then the Kitsune reappears there.
+        if g.enemies[e].special_t <= 0.0 {
+            let destx = g.enemies[e].special_x
+            let desty = g.enemies[e].special_y
+            g.enemies[e].x = destx
+            g.enemies[e].y = desty
+            g.enemies[e].special_kind = 0
+            g.enemies[e].attack_t = 0.36
+            let base = (ty - desty).atan2(tx - destx)
+            if phase == 1 {
+                g.boss_fan(e, base, 3, 0.26, 78.0, 2.7, 2.0, STYLE_FOX)
+                g.enemies[e].fire_cd = 1.2
+                g.enemies[e].special_cd = 2.8
+            } else {
+                g.boss_fan(e, base, 5, 0.30, 84.0, 2.8, 2.1, STYLE_FOX)
+                g.enemies[e].fire_cd = 0.9
+                g.enemies[e].special_cd = 2.0
+            }
+        }
+        return
+    }
+
+    let ex = g.enemies[e].x
+    let ey = g.enemies[e].y
+    let dx = tx - ex
+    let dy = ty - ey
+    let dirx = dx / (dist + 0.001)
+    let diry = dy / (dist + 0.001)
+    let pmin: f32 = if phase == 1 { 48.0 } else { 40.0 }
+    let pmax: f32 = if phase == 1 { 88.0 } else { 76.0 }
+    let move_speed: f32 = if phase == 1 { 34.0 } else { 42.0 }
+    let mvx: f32 = if los == 0 || dist > pmax { dirx } else if dist < pmin { -dirx } else { -diry * (if e % 2 == 0 { 1.0 } else { -1.0 }) }
+    let mvy: f32 = if los == 0 || dist > pmax { diry } else if dist < pmin { -diry } else { dirx * (if e % 2 == 0 { 1.0 } else { -1.0 }) }
+    let strafe: u32 = if los != 0 && dist >= pmin && dist <= pmax { 1 } else { 0 }
+    g.move_enemy_dir(e, mvx, mvy, if strafe != 0 { move_speed * 0.6 } else { move_speed }, step)
+
+    if los != 0 && g.enemies[e].fire_cd <= 0.0 && dist < 155.0 {
+        if phase == 1 {
+            g.fan_enemy_bullets(e, tx, ty)
+            g.enemies[e].fire_cd = enemy_fire_cd(9) * (0.82 + g.roll() * 0.36)
+        } else {
+            let ang0 = g.enemies[e].special_dir
+            g.boss_ring(e, 8, ang0, 62.0, 2.7, 2.2, STYLE_FOX)
+            g.enemies[e].special_dir = ang0 + 0.42
+            g.enemies[e].fire_cd = 1.75 + g.roll() * 0.25
+        }
+        g.enemies[e].attack_t = 0.34
+    }
+
+    if g.enemies[e].special_cd <= 0.0 {
+        let destx = ex
+        let desty = ey
+        let tries: u32 = 0
+        while tries < 8 {
+            let a = g.roll() * TAU
+            let r = 40.0 + g.roll() * 24.0
+            let px = clamp_x(tx + a.cos() * r)
+            let py = clamp_y(ty + a.sin() * r)
+            if g.blocked(px, py, g.enemies[e].radius) == 0 {
+                destx = px
+                desty = py
+                break
+            }
+            tries += 1
+        }
+        g.enemies[e].special_kind = 1
+        g.enemies[e].special_t = if phase == 1 { 0.34 } else { 0.28 }
+        g.enemies[e].special_x = destx
+        g.enemies[e].special_y = desty
+        g.enemies[e].attack_t = 0.34
+    }
+}
+
+fn Game.boss_basilisk(mut g: Game, e: u64, target: u32, tx: f32, ty: f32, dist: f32, los: u32, step: f32) {
+    let phase = g.enemies[e].phase
+    if g.enemies[e].special_kind == 1 {
+        // Petrifying gaze: a locked cone telegraph, then stone shards (they slow on hit).
+        if g.enemies[e].special_t <= 0.0 {
+            let base = g.enemies[e].special_dir
+            if phase == 1 {
+                g.boss_fan(e, base, 5, 0.17, 82.0, 1.7, 3.0, STYLE_GAZE)
+                g.enemies[e].special_cd = 4.6
+            } else {
+                g.boss_fan(e, base, 7, 0.16, 86.0, 1.8, 3.0, STYLE_GAZE)
+                g.boss_ring(e, 10, g.roll() * TAU, 56.0, 2.4, 2.2, STYLE_STONE)
+                g.enemies[e].special_cd = 3.8
+            }
+            g.enemies[e].special_kind = 0
+            g.enemies[e].attack_t = 0.42
+            g.enemies[e].fire_cd = 1.4
+        }
+        return
+    }
+
+    let ex = g.enemies[e].x
+    let ey = g.enemies[e].y
+    let dx = tx - ex
+    let dy = ty - ey
+    let dirx = dx / (dist + 0.001)
+    let diry = dy / (dist + 0.001)
+    let pmin: f32 = if phase == 1 { 58.0 } else { 52.0 }
+    let pmax: f32 = if phase == 1 { 105.0 } else { 95.0 }
+    let move_speed: f32 = if phase == 1 { 24.0 } else { 28.0 }
+    let mvx: f32 = if los == 0 || dist > pmax { dirx } else if dist < pmin { -dirx } else { -diry * (if e % 2 == 0 { 1.0 } else { -1.0 }) }
+    let mvy: f32 = if los == 0 || dist > pmax { diry } else if dist < pmin { -diry } else { dirx * (if e % 2 == 0 { 1.0 } else { -1.0 }) }
+    let strafe: u32 = if los != 0 && dist >= pmin && dist <= pmax { 1 } else { 0 }
+    g.move_enemy_dir(e, mvx, mvy, if strafe != 0 { move_speed * 0.5 } else { move_speed }, step)
+
+    if los != 0 && g.enemies[e].fire_cd <= 0.0 && dist < 155.0 {
+        if phase == 1 {
+            g.fan_enemy_bullets(e, tx, ty)
+            g.enemies[e].fire_cd = enemy_fire_cd(10) * (0.82 + g.roll() * 0.36)
+        } else {
+            let base = (ty - g.enemies[e].y).atan2(tx - g.enemies[e].x)
+            g.boss_fan(e, base, 5, 0.28, 68.0, 2.8, 2.0, STYLE_STONE)
+            g.enemies[e].fire_cd = 2.35 * (0.85 + g.roll() * 0.3)
+        }
+        g.enemies[e].attack_t = 0.34
+    }
+
+    if g.enemies[e].special_cd <= 0.0 {
+        g.enemies[e].special_kind = 1
+        g.enemies[e].special_t = if phase == 1 { 0.95 } else { 0.80 }
+        g.enemies[e].special_dir = (ty - g.enemies[e].y).atan2(tx - g.enemies[e].x)
+        g.enemies[e].attack_t = 0.42
+    }
+}
+
+fn Game.boss_owlbear(mut g: Game, e: u64, target: u32, tx: f32, ty: f32, dist: f32, los: u32, step: f32) {
+    let phase = g.enemies[e].phase
+    let special = g.enemies[e].special_kind
+    if special == 1 {
+        // Charge windup: a lane telegraph locks in the direction of the target.
+        if g.enemies[e].special_t <= 0.0 {
+            g.enemies[e].special_kind = 2
+            g.enemies[e].special_t = if phase == 1 { 0.62 } else { 0.72 }
+            g.enemies[e].attack_t = 0.34
+        }
+        return
+    }
+    if special == 2 {
+        let dir = g.enemies[e].special_dir
+        let dx = dir.cos()
+        let dy = dir.sin()
+        let moved = g.move_enemy_dir(e, dx, dy, if phase == 1 { 150.0 } else { 168.0 }, step)
+        if dx.abs() > dy.abs() {
+            g.enemies[e].face = if dx < 0.0 { FACE_LEFT } else { FACE_RIGHT }
+        } else {
+            g.enemies[e].face = if dy < 0.0 { FACE_UP } else { FACE_DOWN }
+        }
+        g.boss_contact(e, 4.0, 1)
+        if moved == 0 || g.enemies[e].special_t <= 0.0 {
+            if phase == 1 {
+                g.enemies[e].special_kind = 0
+                g.enemies[e].special_cd = 2.9
+                g.enemies[e].hit_cd = 0.4
+            } else {
+                // Phase 2: a charge always ends in a ground slam.
+                g.enemies[e].special_kind = 3
+                g.enemies[e].special_t = 0.72
+                g.enemies[e].hit_cd = 0.35
+            }
+        }
+        return
+    }
+    if special == 3 {
+        if g.enemies[e].special_t <= 0.0 {
+            let ex = g.enemies[e].x
+            let ey = g.enemies[e].y
+            g.boss_ring(e, 14, g.roll() * TAU, 66.0, 2.6, 2.2, STYLE_RAGE)
+            for i in 0..MAX_PLAYERS {
+                let p = g.players[i]
+                if p.active != 0 && p.hp > 0.0 && hypot(p.x - ex, p.y - ey) <= 28.0 {
+                    g.hurt_player(i, 1.0, 1, 11)
+                }
+            }
+            g.enemies[e].attack_t = 0.44
+            g.enemies[e].special_kind = 0
+            g.enemies[e].special_cd = 2.5
+            g.enemies[e].hit_cd = 0.5
+        }
+        return
+    }
+
+    let ex = g.enemies[e].x
+    let ey = g.enemies[e].y
+    let dx = tx - ex
+    let dy = ty - ey
+    if dist > 14.0 {
+        g.move_enemy_dir(e, dx / (dist + 0.001), dy / (dist + 0.001), if phase == 1 { 30.0 } else { 36.0 }, step)
+    }
+    if los != 0 && g.enemies[e].fire_cd <= 0.0 && dist < 150.0 {
+        if phase == 1 {
+            g.fan_enemy_bullets(e, tx, ty)
+            g.enemies[e].fire_cd = enemy_fire_cd(11) * (0.82 + g.roll() * 0.36)
+        } else {
+            let base = (ty - g.enemies[e].y).atan2(tx - g.enemies[e].x)
+            g.boss_fan(e, base, 5, 0.29, 64.0, 2.8, 2.0, STYLE_RAGE)
+            g.enemies[e].fire_cd = 3.0 * (0.85 + g.roll() * 0.3)
+        }
+        g.enemies[e].attack_t = 0.34
+    }
+    g.boss_contact(e, 4.0, 1)
+    if g.enemies[e].special_cd <= 0.0 && dist > 24.0 {
+        g.enemies[e].special_kind = 1
+        g.enemies[e].special_t = if phase == 1 { 0.65 } else { 0.56 }
+        g.enemies[e].special_dir = (ty - g.enemies[e].y).atan2(tx - g.enemies[e].x)
+        g.enemies[e].attack_t = 0.34
+    }
+}
+
+fn Game.boss_griffin(mut g: Game, e: u64, target: u32, tx: f32, ty: f32, dist: f32, los: u32, step: f32) {
+    let phase = g.enemies[e].phase
+    let special = g.enemies[e].special_kind
+    if special == 1 {
+        // Dive windup: a lane telegraph toward the stored landing point.
+        if g.enemies[e].special_t <= 0.0 {
+            let ddx = g.enemies[e].special_x - g.enemies[e].x
+            let ddy = g.enemies[e].special_y - g.enemies[e].y
+            let dd = hypot(ddx, ddy)
+            if dd < 6.0 {
+                g.enemies[e].special_kind = 0
+                g.enemies[e].special_cd = 1.6
+            } else {
+                g.enemies[e].special_dir = ddy.atan2(ddx)
+                g.enemies[e].special_kind = 2
+                g.enemies[e].special_t = clampf(dd / 205.0, 0.20, 0.95)
+                g.enemies[e].attack_t = 0.34
+            }
+        }
+        return
+    }
+    if special == 2 {
+        let dir = g.enemies[e].special_dir
+        let dx = dir.cos()
+        let dy = dir.sin()
+        let moved = g.move_enemy_dir(e, dx, dy, 205.0, step)
+        if dx.abs() > dy.abs() {
+            g.enemies[e].face = if dx < 0.0 { FACE_LEFT } else { FACE_RIGHT }
+        } else {
+            g.enemies[e].face = if dy < 0.0 { FACE_UP } else { FACE_DOWN }
+        }
+        g.boss_contact(e, 4.0, 1)
+        if moved == 0 || g.enemies[e].special_t <= 0.0 {
+            if phase >= 2 {
+                // Phase 2+: a dive chains into a storm strike on the target.
+                g.start_boss_lightning(e, target, if phase == 2 { 0.84 } else { 0.72 })
+                g.enemies[e].special_chain = if phase == 3 { 1 } else { 0 }
+                if g.enemies[e].special_kind != 3 {
+                    g.enemies[e].special_kind = 0
+                    g.enemies[e].special_cd = 1.8
+                }
+            } else {
+                g.enemies[e].special_kind = 0
+                g.enemies[e].special_cd = 2.6
+            }
+            g.enemies[e].hit_cd = 0.45
+        }
+        return
+    }
+    if special == 3 {
+        if g.enemies[e].special_t <= 0.0 {
+            let sx = g.enemies[e].special_x
+            let sy = g.enemies[e].special_y
+            for i in 0..MAX_PLAYERS {
+                let p = g.players[i]
+                if p.active != 0 && p.hp > 0.0 && hypot(p.x - sx, p.y - sy) <= 17.0 {
+                    g.hurt_player(i, 1.0, 2, 12)
+                }
+            }
+            g.boss_ring_at(e, sx, sy, 8, g.roll() * TAU, 72.0, 0.55, 2.2, STYLE_STORM)
+            g.enemies[e].attack_t = 0.42
+            if g.enemies[e].special_chain > 0 {
+                g.enemies[e].special_chain -= 1
+                let victim = g.boss_victim_other(target)
+                g.start_boss_lightning(e, victim, 0.62)
+                if g.enemies[e].special_kind != 3 {
+                    g.enemies[e].special_kind = 0
+                    g.enemies[e].special_cd = 2.0
+                }
+            } else {
+                g.enemies[e].special_kind = 0
+                g.enemies[e].special_cd = if phase == 3 { 2.1 } else { 2.4 }
+            }
+        }
+        return
+    }
+
+    let ex = g.enemies[e].x
+    let ey = g.enemies[e].y
+    let dx = tx - ex
+    let dy = ty - ey
+    let dirx = dx / (dist + 0.001)
+    let diry = dy / (dist + 0.001)
+    let pmin: f32 = if phase == 1 { 62.0 } else if phase == 2 { 58.0 } else { 52.0 }
+    let pmax: f32 = if phase == 1 { 120.0 } else if phase == 2 { 108.0 } else { 96.0 }
+    let move_speed: f32 = if phase == 1 { 36.0 } else if phase == 2 { 40.0 } else { 45.0 }
+    let mvx: f32 = if los == 0 || dist > pmax { dirx } else if dist < pmin { -dirx } else { -diry * (if e % 2 == 0 { 1.0 } else { -1.0 }) }
+    let mvy: f32 = if los == 0 || dist > pmax { diry } else if dist < pmin { -diry } else { dirx * (if e % 2 == 0 { 1.0 } else { -1.0 }) }
+    let strafe: u32 = if los != 0 && dist >= pmin && dist <= pmax { 1 } else { 0 }
+    g.move_enemy_dir(e, mvx, mvy, if strafe != 0 { move_speed * 0.6 } else { move_speed }, step)
+
+    if los != 0 && g.enemies[e].fire_cd <= 0.0 && dist < 155.0 {
+        if phase == 1 {
+            g.fan_enemy_bullets(e, tx, ty)
+            g.enemies[e].fire_cd = enemy_fire_cd(12) * (0.82 + g.roll() * 0.36)
+        } else if phase == 2 {
+            let base = (ty - g.enemies[e].y).atan2(tx - g.enemies[e].x)
+            g.boss_fan(e, base, 7, 0.25, 66.0, 2.8, 2.0, STYLE_STORM)
+            g.enemies[e].fire_cd = 2.3 * (0.85 + g.roll() * 0.3)
+        } else {
+            let ang0 = g.enemies[e].special_dir
+            g.boss_ring(e, 10, ang0, 68.0, 2.8, 2.2, STYLE_STORM)
+            g.enemies[e].special_dir = ang0 + 0.36
+            g.enemies[e].fire_cd = 1.85 + g.roll() * 0.25
+        }
+        g.enemies[e].attack_t = 0.34
+    }
+
+    if g.enemies[e].special_cd <= 0.0 {
+        if dist > 20.0 {
+            let ddx = tx - g.enemies[e].x
+            let ddy = ty - g.enemies[e].y
+            let dd = hypot(ddx, ddy)
+            let destx = clamp_x(tx + ddx / (dd + 0.001) * 14.0)
+            let desty = clamp_y(ty + ddy / (dd + 0.001) * 14.0)
+            g.enemies[e].special_x = destx
+            g.enemies[e].special_y = desty
+            if g.blocked(destx, desty, g.enemies[e].radius) != 0 {
+                g.enemies[e].special_x = clamp_x(tx)
+                g.enemies[e].special_y = clamp_y(ty)
+            }
+            g.enemies[e].special_kind = 1
+            g.enemies[e].special_t = if phase == 1 { 0.66 } else if phase == 2 { 0.58 } else { 0.50 }
+            g.enemies[e].attack_t = 0.34
+        } else {
+            g.enemies[e].special_cd = 0.6
+        }
+    }
+}
+
+fn Game.boss_king_slime(mut g: Game, e: u64, target: u32, tx: f32, ty: f32, dist: f32, los: u32, step: f32) {
+    let phase = g.enemies[e].phase
+    let special = g.enemies[e].special_kind
+    if special == 1 {
+        // Body-slam windup: a goo ring marks the landing spot.
+        if g.enemies[e].special_t <= 0.0 {
+            let ddx = g.enemies[e].special_x - g.enemies[e].x
+            let ddy = g.enemies[e].special_y - g.enemies[e].y
+            let dd = hypot(ddx, ddy)
+            g.enemies[e].special_dir = if dd > 0.001 { ddy.atan2(ddx) } else { 0.0 }
+            g.enemies[e].special_kind = 2
+            g.enemies[e].special_t = clampf(dd / 170.0, 0.16, 0.62)
+            g.enemies[e].attack_t = 0.34
+        }
+        return
+    }
+    if special == 2 {
+        // Leap to the marked spot, then splat a ring of globs and a heavy slam.
+        let dir = g.enemies[e].special_dir
+        let dx = dir.cos()
+        let dy = dir.sin()
+        let moved = g.move_enemy_dir(e, dx, dy, 170.0, step)
+        if dx.abs() > dy.abs() {
+            g.enemies[e].face = if dx < 0.0 { FACE_LEFT } else { FACE_RIGHT }
+        } else {
+            g.enemies[e].face = if dy < 0.0 { FACE_UP } else { FACE_DOWN }
+        }
+        g.boss_contact(e, 3.0, 1)
+        if moved == 0 || g.enemies[e].special_t <= 0.0 {
+            let ex = g.enemies[e].x
+            let ey = g.enemies[e].y
+            let reach: f32 = if phase == 1 { 20.0 } else { 24.0 }
+            let count: u32 = if phase == 1 { 8 } else { 12 }
+            g.boss_ring_at(e, ex, ey, count, g.roll() * TAU, 62.0, 2.5, 2.2, STYLE_GOO)
+            for i in 0..MAX_PLAYERS {
+                let p = g.players[i]
+                if p.active != 0 && p.hp > 0.0 && hypot(p.x - ex, p.y - ey) <= reach {
+                    g.hurt_player(i, 1.0, 1, 13)
+                }
+            }
+            if phase == 2 {
+                // Royal Meltdown: the landing is followed by a five-glob spit.
+                let base = (ty - ey).atan2(tx - ex)
+                g.boss_fan(e, base, 5, 0.27, 66.0, 2.8, 2.0, STYLE_GOO)
+            }
+            g.enemies[e].attack_t = 0.44
+            g.enemies[e].special_kind = 0
+            g.enemies[e].special_cd = if phase == 1 { 2.7 } else { 2.2 }
+            g.enemies[e].fire_cd = 1.2
+            g.enemies[e].hit_cd = 0.5
+        }
+        return
+    }
+
+    let ex = g.enemies[e].x
+    let ey = g.enemies[e].y
+    let dx = tx - ex
+    let dy = ty - ey
+    let dirx = dx / (dist + 0.001)
+    let diry = dy / (dist + 0.001)
+    let pmin: f32 = if phase == 1 { 46.0 } else { 40.0 }
+    let pmax: f32 = if phase == 1 { 88.0 } else { 80.0 }
+    let move_speed: f32 = if phase == 1 { 27.0 } else { 32.0 }
+    let mvx: f32 = if los == 0 || dist > pmax { dirx } else if dist < pmin { -dirx } else { -diry * (if e % 2 == 0 { 1.0 } else { -1.0 }) }
+    let mvy: f32 = if los == 0 || dist > pmax { diry } else if dist < pmin { -diry } else { dirx * (if e % 2 == 0 { 1.0 } else { -1.0 }) }
+    let strafe: u32 = if los != 0 && dist >= pmin && dist <= pmax { 1 } else { 0 }
+    g.move_enemy_dir(e, mvx, mvy, if strafe != 0 { move_speed * 0.6 } else { move_speed }, step)
+    g.boss_contact(e, 3.0, 1)
+
+    if los != 0 && g.enemies[e].fire_cd <= 0.0 && dist < 150.0 {
+        if phase == 1 {
+            g.fan_enemy_bullets(e, tx, ty)
+            g.enemies[e].fire_cd = enemy_fire_cd(13) * (0.85 + g.roll() * 0.3)
+        } else {
+            let ang0 = g.enemies[e].special_dir
+            g.boss_ring(e, 6, ang0, 60.0, 2.6, 2.2, STYLE_GOO)
+            g.enemies[e].special_dir = ang0 + 0.52
+            g.enemies[e].fire_cd = 2.35 + g.roll() * 0.25
+        }
+        g.enemies[e].attack_t = 0.34
+    }
+
+    if g.enemies[e].special_cd <= 0.0 {
+        if dist > 18.0 {
+            let destx = clamp_x(tx)
+            let desty = clamp_y(ty)
+            if g.blocked(destx, desty, g.enemies[e].radius) != 0 {
+                destx = clamp_x(ex + dirx * 24.0)
+                desty = clamp_y(ey + diry * 24.0)
+            }
+            g.enemies[e].special_x = destx
+            g.enemies[e].special_y = desty
+            g.enemies[e].special_dir = (desty - ey).atan2(destx - ex)
+            g.enemies[e].special_kind = 1
+            g.enemies[e].special_t = if phase == 1 { 0.72 } else { 0.62 }
+            g.enemies[e].attack_t = 0.34
+        } else {
+            g.enemies[e].special_cd = 0.5
+        }
+    }
+}
+
+/// Fizzbang burst: hurts every enemy and crate near the impact point.
+fn Game.explode_at(mut g: Game, x: f32, y: f32, owner: u32, dmg: f32, radius: f32) {
+    for e in 0..MAX_ENEMIES {
+        if g.enemies[e].active == 0 { continue }
+        if hypot(g.enemies[e].x - x, g.enemies[e].y - y) <= radius + g.enemies[e].radius {
+            g.hurt_enemy(e, dmg, owner)
+        }
+    }
+    for c in 0..MAX_COVERS {
+        if g.covers[c].active == 0 { continue }
+        let cx = g.covers[c].x + g.covers[c].w * 0.5
+        let cy = g.covers[c].y + g.covers[c].h * 0.5
+        if hypot(cx - x, cy - y) <= radius {
+            g.damage_cover(c, dmg)
+        }
+    }
+}
+
+/// Static Yarn: arc from the enemy that was hit to the nearest others.
+fn Game.chain_from(mut g: Game, from: u64, owner: u32, jumps: u32, dmg: f32) {
+    let fx = g.enemies[from].x
+    let fy = g.enemies[from].y
+    let used_mask: u32 = 1 << from.to_u32()
+    let j: u32 = 0
+    while j < jumps {
+        let best: u64 = MAX_ENEMIES
+        let best_d: f32 = CHAIN_RANGE
+        for e in 0..MAX_ENEMIES {
+            if g.enemies[e].active == 0 { continue }
+            if (used_mask & (1 << e.to_u32())) != 0 { continue }
+            let d = hypot(g.enemies[e].x - fx, g.enemies[e].y - fy)
+            if d < best_d { best_d = d; best = e }
+        }
+        if best >= MAX_ENEMIES { break }
+        used_mask = used_mask | (1 << best.to_u32())
+        g.hurt_enemy(best, dmg, owner)
+        j += 1
+    }
+}
+
+/// Radial blast. Enemies take enemy_dmg; teammates and the owner take the
+/// friendly-fire share. Targets and covers must be in line of sight.
+fn Game.shock(mut g: Game, owner: u64, x: f32, y: f32, radius: f32, enemy_dmg: f32, ally_dmg: f32, self_dmg: f32, ally_cause: u32, self_cause: u32) {
+    for e in 0..MAX_ENEMIES {
+        if g.enemies[e].active == 0 { continue }
+        let dx = g.enemies[e].x - x
+        let dy = g.enemies[e].y - y
+        if hypot(dx, dy) <= radius + g.enemies[e].radius {
+            if g.los_clear(x, y, g.enemies[e].x, g.enemies[e].y) != 0 {
+                g.hurt_enemy(e, enemy_dmg, owner.to_u32())
+            }
+        }
+    }
+    for c in 0..MAX_COVERS {
+        if g.covers[c].active == 0 { continue }
+        let cx = g.covers[c].x + g.covers[c].w * 0.5
+        let cy = g.covers[c].y + g.covers[c].h * 0.5
+        if hypot(cx - x, cy - y) <= radius + 6.0 {
+            if g.los_clear(x, y, cx, cy) != 0 { g.damage_cover(c, enemy_dmg) }
+        }
+    }
+    for j in 0..MAX_PLAYERS {
+        if j == owner { continue }
+        let p = g.players[j]
+        if p.active == 0 || p.hp <= 0.0 || ally_dmg <= 0.0 { continue }
+        let dx = p.x - x
+        let dy = p.y - y
+        let d = hypot(dx, dy)
+        if d <= radius && g.los_clear(x, y, p.x, p.y) != 0 {
+            g.hurt_player(j, ally_dmg, ally_cause, owner.to_u32() + 1)
+            if d > 0.01 {
+                let nx = clamp_x(p.x + dx / d * 5.0)
+                let ny = clamp_y(p.y + dy / d * 5.0)
+                if g.blocked(nx, ny, 4.0) == 0 { g.players[j].x = nx; g.players[j].y = ny }
+            }
+        }
+    }
+    if self_dmg > 0.0 { g.hurt_player(owner, self_dmg, self_cause, owner.to_u32() + 1) }
+}
+
+// ---------------------------------------------------------------------------
+// Run / floor lifecycle
+// ---------------------------------------------------------------------------
+
+fn Game.start_floor(mut g: Game, floor: u32) {
+    g.floor = floor
+    g.phase = PHASE_FIGHT
+    g.shop_ready = 0
+    g.map_kind = 0
+    g.skirmish_room = 0
+    g.room_cleared = 0
+    g.exit_door = 0
+    g.enemies_left = 0
+    g.win = 0
+    for d in 0..MAX_DOORS {
+        g.doors[d].active = 0
+        g.doors[d].open = 0
+        g.doors[d].x = 0.0
+        g.doors[d].y = 0.0
+        g.doors[d].w = 0.0
+        g.doors[d].h = 0.0
+    }
+    for i in 0..MAX_ENEMIES { g.enemies[i].active = 0 }
+    for i in 0..MAX_BULLETS { g.bullets[i].active = 0 }
+    for i in 0..MAX_PICKUPS { g.pickups[i].active = 0 }
+    for i in 0..MAX_SOLIDS { g.solids[i].active = 0 }
+    for i in 0..MAX_COVERS { g.covers[i].active = 0 }
+    for i in 0..MAX_HAZARDS { g.hazards[i].active = 0 }
+    for i in 0..MAX_PLAYERS {
+        if g.players[i].active != 0 {
+            g.players[i].x = g.spawn_x[i]
+            g.players[i].y = g.spawn_y[i]
+            g.players[i].aim_x = 0.0
+            g.players[i].aim_y = -1.0
+            g.players[i].face = FACE_UP
+            g.players[i].moving = 0
+            g.players[i].anim_t = 0.0
+            g.players[i].fire_cd = 0.0
+            g.players[i].ability_cd = 0.0
+            g.players[i].ability_pulse = 0.0
+            g.players[i].hit_flash = 0.0
+            g.players[i].invuln_t = 0.0
+            g.players[i].attack_t = 0.0
+            g.players[i].zoomies_t = 0.0
+            g.players[i].hazard_cd = 0.0
+            g.players[i].slow_t = 0.0
+            if (g.players[i].curse_mask & CURSE_MIRROR) != 0 { g.players[i].mirror_t = 2.4 } else { g.players[i].mirror_t = 0.0 }
+            // Nine Lives refills at the start of every map (including the camp).
+            g.players[i].lives = nine_lives_max(g.players[i])
+        }
+    }
+}
+
+pub fn Game.init(mut g: Game, seed: u32, active_mask: u32) {
+    g.rng = if seed == 0 { 1 } else { seed }
+    g.phase = PHASE_FIGHT
+    g.floor = 1
+    g.time = 0.0
+    g.shop_ready = 0
+    g.shop_floor = 0
+    g.map_kind = 0
+    g.skirmish_room = 0
+    g.room_cleared = 0
+    g.exit_door = 0
+    g.enemies_left = 0
+    g.kills = 0
+    g.coins = 0
+    g.win = 0
+    g.cleared = 0
+    g.coins_earned = 0
+    g.shop_w0 = 0
+    g.shop_w1 = 0
+    for d in 0..MAX_DOORS {
+        g.doors[d].active = 0
+        g.doors[d].open = 0
+        g.doors[d].x = 0.0
+        g.doors[d].y = 0.0
+        g.doors[d].w = 0.0
+        g.doors[d].h = 0.0
+    }
+    for i in 0..MAX_PLAYERS {
+        g.spawn_x[i] = player_spawn_x(i)
+        g.spawn_y[i] = player_spawn_y(i)
+    }
+    g.active_mask = if active_mask == 0 { 1 } else { active_mask }
+    for i in 0..MAX_PLAYERS {
+        g.shop_bought[i] = 0
+        g.kills_by[i] = 0
+        g.curse_picks[i] = 0
+        g.weapons_bought[i] = 0
+        g.downs[i] = 0
+        g.death_cause[i] = 0
+        g.death_actor[i] = 0
+        g.down_floor[i] = 0
+        g.abilities_used[i] = 0
+        g.alive_time[i] = 0.0
+        g.damage_dealt[i] = 0.0
+        g.draft_eligible[i] = 0
+        g.draft_opt0[i] = 0
+        g.draft_opt1[i] = 0
+        g.draft_opt2[i] = 0
+        g.draft_pick[i] = 0
+    }
+    g.spawn_player(0, g.active_mask & 1)
+    g.spawn_player(1, (g.active_mask >> 1) & 1)
+    g.spawn_player(2, (g.active_mask >> 2) & 1)
+    g.spawn_player(3, (g.active_mask >> 3) & 1)
+    g.start_floor(1)
+}
+
+/// Place one of a map's exit doorways. All doors open together when the map is clear.
+fn Game.add_door(mut g: Game, slot: u32, x: f32, y: f32, w: f32, h: f32) -> u32 {
+    if slot >= MAX_DOORS.to_u32() { return 0 }
+    g.doors[slot.to_u64()] = Door {
+        active: 1,
+        x: x,
+        y: y,
+        w: w,
+        h: h,
+        open: 0,
+    }
+    1
+}
+
+/// 0 = guardian/combat arena (clearing counts a map), 1 = The Fence's shop map,
+/// 2 = skirmish room, 3 = optional side/treasure room (2 and 3 open their doors
+/// on clear but do NOT count toward the maps-cleared total).
+fn Game.set_map_kind(mut g: Game, kind: u32) -> u32 {
+    g.map_kind = if kind == 1 { 1 } else { 0 }
+    g.skirmish_room = if kind == 2 || kind == 3 { 1 } else { 0 }
+    g.room_cleared = 0
+    g.exit_door = 0
+    1
+}
+
+/// Entering The Fence's camp: revive downed heroes, roll two one-copy weapons
+/// and three shared blessing altars. The altars are reusable: each use redeems
+/// one of the hero's curses and grants that altar's blessing. Weapons stay on
+/// the cart until bought (each display sells once), and any hero with coins can
+/// buy any remaining display. Re-entering the camp on the same map keeps that
+/// stock, sold state and altars, but revives downed heroes again.
+fn Game.prepare_shop(mut g: Game) -> u32 {
+    if g.map_kind != 1 || g.phase != PHASE_FIGHT { return 0 }
+    // Vendor-only revive: downed players get back up with one heart.
+    for i in 0..MAX_PLAYERS {
+        if g.players[i].active != 0 && g.players[i].hp <= 0.0 {
+            // Second Helping adds +1 heart per stack (max +2) to the camp revive.
+            g.players[i].hp = minf(1.0 + heal_bonus(g.players[i]), g.players[i].max_hp)
+            g.players[i].hit_flash = 0.0
+            g.players[i].invuln_t = 0.6
+        }
+    }
+    if g.shop_ready != 0 { return 1 }
+    g.shop_ready = 1
+    if g.shop_floor == g.floor { return 1 }
+    g.shop_floor = g.floor
+    // The Fence rolls two distinct weapons from the shop pool.
+    let w0 = 5 + (g.roll() * 17.0).to_u32() % 17
+    let w1 = 5 + (g.roll() * 17.0).to_u32() % 17
+    while w1 == w0 { w1 = 5 + (g.roll() * 17.0).to_u32() % 17 }
+    g.shop_w0 = w0
+    g.shop_w1 = w1
+    // Shared 1-of-3 blessing altars. A cursed hero at risk 4+ guarantees at
+    // least one rare (4..8) option for the whole guild. The wider altar pool is
+    // 1..16 (9-16 are common supply), so the guarantee also fires when all
+    // three rolls land outside the rare set.
+    let max_risk: u32 = 0
+    for i in 0..MAX_PLAYERS {
+        if g.players[i].active != 0 && g.players[i].risk > max_risk { max_risk = g.players[i].risk }
+    }
+    let o0 = 1 + (g.roll() * 16.0).to_u32() % 16
+    let o1 = 1 + (g.roll() * 16.0).to_u32() % 16
+    while o1 == o0 { o1 = 1 + (g.roll() * 16.0).to_u32() % 16 }
+    let o2 = 1 + (g.roll() * 16.0).to_u32() % 16
+    while o2 == o0 || o2 == o1 { o2 = 1 + (g.roll() * 16.0).to_u32() % 16 }
+    let r0: u32 = if o0 >= 4 && o0 <= 8 { 1 } else { 0 }
+    let r1: u32 = if o1 >= 4 && o1 <= 8 { 1 } else { 0 }
+    let r2: u32 = if o2 >= 4 && o2 <= 8 { 1 } else { 0 }
+    let q2 = if max_risk >= 4 && r0 == 0 && r1 == 0 && r2 == 0 {
+        let v = 4 + (g.roll() * 5.0).to_u32() % 5
+        while v == o0 || v == o1 { v = 4 + (g.roll() * 5.0).to_u32() % 5 }
+        v
+    } else {
+        o2
+    }
+    for i in 0..MAX_PLAYERS {
+        g.shop_bought[i] = 0
+        g.draft_opt0[i] = o0
+        g.draft_opt1[i] = o1
+        g.draft_opt2[i] = q2
+        g.draft_pick[i] = 0
+        g.draft_eligible[i] = if g.players[i].active != 0 && g.players[i].risk > 0 { 1 } else { 0 }
+    }
+    1
+}
+
+/// Redeem ONE curse at one of the three blessing altars. Altars are reusable
+/// and have no per-hero visit cap: a hero carrying several curses can redeem
+/// once per use (at the same or different altars). Curses are removed in the
+/// fixed order Haunted Pan Flute, Cursed Mirror, Lead Boots, Loose Trigger,
+/// Dull Claws, Short Fuse, Moth-eaten Purse, Butterfingers and risk drops by
+/// 2 per use.
+fn Game.redeem(mut g: Game, player: u32, choice: u32) -> u32 {
+    if g.shop_ready == 0 || g.phase != PHASE_FIGHT || player >= 4 || choice < 1 || choice > 3 { return 0 }
+    let i = player.to_u64()
+    let p = g.players[i]
+    if p.active == 0 || p.hp <= 0.0 || p.curse_mask == 0 { return 0 }
+    let bless = if choice == 1 { g.draft_opt0[i] } else if choice == 2 { g.draft_opt1[i] } else { g.draft_opt2[i] }
+    g.apply_blessing(i, bless)
+    g.draft_pick[i] = choice
+    let m = g.players[i].curse_mask & 0xff
+    let curse_bit: u32 = if (m & 1) != 0 { 1 } else if (m & 2) != 0 { 2 } else if (m & 4) != 0 { 4 } else if (m & 8) != 0 { 8 }
+        else if (m & 16) != 0 { 16 } else if (m & 32) != 0 { 32 } else if (m & 64) != 0 { 64 } else { 128 }
+    g.players[i].curse_mask = g.players[i].curse_mask - curse_bit
+    g.players[i].risk = if g.players[i].risk >= 2 { g.players[i].risk - 2 } else { 0 }
+    if (g.players[i].curse_mask & 2) == 0 { g.players[i].mirror_t = 0.0 }
+    g.players[i].ability_pulse = 0.25
+    1
+}
+
+/// Maps can override where the guild appears when the room is configured.
+fn Game.set_spawn(mut g: Game, i: u64, x: f32, y: f32) -> u32 {
+    if i >= MAX_PLAYERS { return 0 }
+    g.spawn_x[i] = x
+    g.spawn_y[i] = y
+    if g.players[i].active != 0 {
+        g.players[i].x = clamp_x(x)
+        g.players[i].y = clamp_y(y)
+    }
+    1
+}
+
+pub fn Game.buy(mut g: Game, player: u32, slot: u32) -> u32 {
+    if g.shop_ready == 0 || g.phase != PHASE_FIGHT || player >= 4 || slot >= 2 { return 0 }
+    let i = player.to_u64()
+    if g.players[i].active == 0 || g.players[i].hp <= 0.0 { return 0 }
+    let wid = if slot == 0 { g.shop_w0 } else { g.shop_w1 }
+    if wid == 0 { return 0 } // sold out / already taken
+    if g.players[i].weapon_id == wid { return 0 }
+    let price = weapon_price(wid)
+    if g.coins < price { return 0 }
+    g.coins -= price
+    g.players[i].weapon_id = wid
+    g.players[i].fire_cd = 0.0
+    // One-copy stock: the bought display disappears for every hero.
+    if slot == 0 { g.shop_w0 = 0 } else { g.shop_w1 = 0 }
+    g.shop_bought[i] += 1
+    g.weapons_bought[i] += 1
+    1
+}
+
+/// Choose one of the four guild heroes for a joined slot. Each hero brings
+/// their base weapon and active ability; JS enforces unique picks and calls
+/// this once at the start of a contract before the first map is configured.
+fn Game.set_hero(mut g: Game, slot: u32, hero: u32) -> u32 {
+    if slot >= 4 || hero >= 8 { return 0 }
+    let i = slot.to_u64()
+    if g.players[i].active == 0 { return 0 }
+    g.players[i].weapon_id = slot_weapon(hero)
+    g.players[i].ability_id = slot_ability(hero)
+    g.players[i].fire_cd = 0.0
+    1
+}
+
+/// Add coins to the shared tin. The guild purse's reward is carried into the
+/// next contract as starting coins; this does not count as coins earned.
+fn Game.add_coins(mut g: Game, amount: u32) -> u32 {
+    let add = if amount > 9999 { 9999 } else { amount }
+    g.coins += add
+    add
+}
+
+/// Deliberate pickup: the nearest active pickup within reach of this hero.
+fn Game.try_pickup(mut g: Game, i: u64) -> u32 {
+    let p = g.players[i]
+    if p.active == 0 || p.hp <= 0.0 { return 0 }
+    // Butterfingers: pickup reach is 12px shorter (minimum 12px).
+    let reach = PICKUP_RADIUS + p.pickup_bonus
+    if (p.curse_mask & CURSE_BUTTER) != 0 { reach = maxf(reach - 12.0, 12.0) }
+    let best: u64 = MAX_PICKUPS
+    let best_d: f32 = 100000.0
+    for k in 0..MAX_PICKUPS {
+        if g.pickups[k].active == 0 { continue }
+        let d = hypot(p.x - g.pickups[k].x, p.y - g.pickups[k].y)
+        if d <= reach && d < best_d {
+            best_d = d
+            best = k
+        }
+    }
+    if best >= MAX_PICKUPS { return 0 }
+    let kind = g.pickups[best].kind
+    g.pickups[best].active = 0
+    if kind >= 1 && kind <= 8 {
+        g.apply_curse(i, kind)
+    } else if kind >= 100 {
+        g.players[i].weapon_id = kind - 100
+        g.players[i].fire_cd = 0.0
+        g.players[i].ability_pulse = 0.2
+    }
+    1
+}
+
+// ---------------------------------------------------------------------------
+// Main tick
+// ---------------------------------------------------------------------------
+
+pub fn Game.tick(mut g: Game, input: [f32], dt: f32) {
+    if input.len() < 28 { return }
+    let step = minf(maxf(dt, 0.0), 0.05)
+    g.time += step
+    if g.phase != PHASE_FIGHT { return }
+
+    // ---- players -------------------------------------------------------------------------------
+    for i in 0..MAX_PLAYERS {
+        if g.players[i].active == 0 || g.players[i].hp <= 0.0 { continue }
+        g.alive_time[i] += step
+        let base = i * 7
+        let mx = input[base]
+        let my = input[base + 1]
+        let ax = input[base + 2]
+        let ay = input[base + 3]
+        let fire = input[base + 4]
+        let want_ability = input[base + 5]
+        let want_pickup = input[base + 6]
+        let p_x = g.players[i].x
+        let p_y = g.players[i].y
+
+        g.players[i].fire_cd = maxf(g.players[i].fire_cd - step, 0.0)
+        g.players[i].ability_cd = maxf(g.players[i].ability_cd - step, 0.0)
+        g.players[i].ability_pulse = maxf(g.players[i].ability_pulse - step, 0.0)
+        g.players[i].hit_flash = maxf(g.players[i].hit_flash - step, 0.0)
+        g.players[i].invuln_t = maxf(g.players[i].invuln_t - step, 0.0)
+        g.players[i].attack_t = maxf(g.players[i].attack_t - step, 0.0)
+        g.players[i].zoomies_t = maxf(g.players[i].zoomies_t - step, 0.0)
+        g.players[i].hazard_cd = maxf(g.players[i].hazard_cd - step, 0.0)
+        g.players[i].slow_t = maxf(g.players[i].slow_t - step, 0.0)
+
+        let mlen = hypot(mx, my)
+        if mlen > 0.05 {
+            let nx = if mlen > 1.0 { mx / mlen } else { mx }
+            let ny = if mlen > 1.0 { my / mlen } else { my }
+            let spd = g.players[i].speed
+            if g.players[i].zoomies_t > 0.0 { spd *= 1.6 }
+            if g.players[i].hp <= g.players[i].max_hp * 0.5 && blessing2_count(g.players[i].blessing_pack2, 11) > 0 { spd *= 1.15 }
+            if (g.players[i].curse_mask & CURSE_HEAVY) != 0 { spd *= 0.85 }
+            if g.players[i].slow_t > 0.0 { spd *= 0.55 }
+            if g.hazard_here(p_x, p_y, 1) != 0 && sure_footed(g.players[i]) == 0 { spd *= 0.55 }
+            let tx = p_x + nx * spd * step
+            let ty = p_y + ny * spd * step
+            let moved: u32 = 0
+            if g.blocked(tx, p_y, 4.0) == 0 { g.players[i].x = tx; moved = 1 }
+            if g.blocked(g.players[i].x, ty, 4.0) == 0 { g.players[i].y = ty; moved = 1 }
+            g.players[i].moving = moved
+            if moved != 0 { g.players[i].anim_t += step }
+        } else {
+            g.players[i].moving = 0
+        }
+
+        // Pickups are never automatic: this only fires when the hero presses
+        // the pickup button while standing within PICKUP_RADIUS of one.
+        if want_pickup > 0.5 { g.try_pickup(i) }
+
+        // Hazards: type 0 hurts on a short cadence, type 1 slows above.
+        if g.hazard_here(g.players[i].x, g.players[i].y, 0) != 0 && g.players[i].hazard_cd <= 0.0 {
+            g.hurt_player(i, 1.0, 3, 0)
+            g.players[i].hazard_cd = 0.9
+        }
+
+        let alen = hypot(ax, ay)
+        if alen > 0.1 {
+            g.players[i].aim_x = ax / alen
+            g.players[i].aim_y = ay / alen
+            if ax.abs() > ay.abs() {
+                g.players[i].face = if ax < 0.0 { FACE_LEFT } else { FACE_RIGHT }
+            } else {
+                g.players[i].face = if ay < 0.0 { FACE_UP } else { FACE_DOWN }
+            }
+        } else if mlen > 0.05 {
+            if mx.abs() > my.abs() {
+                g.players[i].face = if mx < 0.0 { FACE_LEFT } else { FACE_RIGHT }
+            } else {
+                g.players[i].face = if my < 0.0 { FACE_UP } else { FACE_DOWN }
+            }
+        }
+
+        if fire > 0.5 && g.players[i].fire_cd <= 0.0 {
+            g.fire_weapon(i)
+            let cd = weapon_cd(g.players[i].weapon_id) * g.players[i].fire_mult
+            if g.players[i].zoomies_t > 0.0 { cd *= 0.72 }
+            if g.players[i].hp <= g.players[i].max_hp * 0.5 && blessing2_count(g.players[i].blessing_pack2, 11) > 0 { cd *= 0.80 }
+            if (g.players[i].curse_mask & CURSE_TRIGGER) != 0 { cd *= 1.20 }
+            g.players[i].fire_cd = cd
+            g.players[i].attack_t = 0.18
+        }
+
+        if want_ability > 0.5 && g.players[i].ability_cd <= 0.0 {
+            g.activate_ability(i)
+        }
+
+        // Cursed Mirror: every 2.4s it reflects a static blast onto nearby friends.
+        if (g.players[i].curse_mask & CURSE_MIRROR) != 0 && g.players[i].hp > 0.0 {
+            g.players[i].mirror_t -= step
+            if g.players[i].mirror_t <= 0.0 {
+                g.players[i].mirror_t = 2.4
+                g.shock(i, g.players[i].x, g.players[i].y, 24.0, 2.0, 1.0, 0.0, 6, 0)
+                g.players[i].ability_pulse = 0.25
+            }
+        }
+    }
+
+    // ---- bullets -------------------------------------------------------------------------------
+    for b in 0..MAX_BULLETS {
+        if g.bullets[b].active == 0 { continue }
+        let owner = g.bullets[b].owner
+        let rr = g.bullets[b].radius
+        let dmg = g.bullets[b].dmg
+        let behavior = g.bullets[b].behavior
+        let bx = g.bullets[b].x
+        let by = g.bullets[b].y
+        let vx = g.bullets[b].vx
+        let vy = g.bullets[b].vy
+        g.bullets[b].age += step
+        let dead: u32 = 0
+
+        // Boomerang: fly out, then turn around and come back to the thrower.
+        if behavior == B_BOOMERANG && g.bullets[b].age >= BOOMERANG_OUT {
+            if g.bullets[b].returning == 0 {
+                g.bullets[b].returning = 1
+                g.bullets[b].hit_mask = 0
+            }
+            if owner < 4 {
+                let op = g.players[owner.to_u64()]
+                let odx = op.x - bx
+                let ody = op.y - by
+                let od = hypot(odx, ody)
+                if od < 10.0 {
+                    dead = 1
+                } else {
+                    let sp = hypot(vx, vy)
+                    vx = odx / od * sp
+                    vy = ody / od * sp
+                }
+            }
+        } else if behavior == B_HOMING {
+            // Homing Whisker: bend the velocity toward the nearest enemy.
+            let best: f32 = 99999.0
+            let tx: f32 = bx
+            let ty: f32 = by
+            let found: u32 = 0
+            for e in 0..MAX_ENEMIES {
+                if g.enemies[e].active == 0 { continue }
+                let d = hypot(g.enemies[e].x - bx, g.enemies[e].y - by)
+                if d < best {
+                    best = d
+                    tx = g.enemies[e].x
+                    ty = g.enemies[e].y
+                    found = 1
+                }
+            }
+            if found != 0 {
+                let sp = hypot(vx, vy)
+                let dx = tx - bx
+                let dy = ty - by
+                let d = hypot(dx, dy) + 0.001
+                let turn = HOMING_TURN * step
+                let nvx = vx + (dx / d) * sp * turn
+                let nvy = vy + (dy / d) * sp * turn
+                let nl = hypot(nvx, nvy)
+                if nl > 0.001 {
+                    vx = nvx / nl * sp
+                    vy = nvy / nl * sp
+                }
+            }
+        }
+        if dead != 0 {
+            g.bullets[b].active = 0
+            continue
+        }
+
+        let nx = bx + vx * step
+        let ny = by + vy * step
+        let life = g.bullets[b].life - step
+
+        // Bouncing soap bubbles reflect off the room frame, solids and covers.
+        if behavior == B_BOUNCE && g.bullets[b].bounces > 0 {
+            let left = g.bullets[b].bounces
+            if left > 0 && (nx < ROOM_LEFT || nx > ROOM_RIGHT || g.point_in_solid(nx, by) != 0 || g.cover_at(nx, by) != 0) {
+                vx = -vx
+                left -= 1
+                nx = bx
+            }
+            if left > 0 && (ny < ROOM_TOP || ny > ROOM_BOTTOM || g.point_in_solid(bx, ny) != 0 || g.cover_at(bx, ny) != 0) {
+                vy = -vy
+                left -= 1
+                ny = by
+            }
+            g.bullets[b].bounces = left
+        }
+
+        let explode_now: u32 = 0
+        if nx < ROOM_LEFT || nx > ROOM_RIGHT || ny < ROOM_TOP || ny > ROOM_BOTTOM || life <= 0.0 {
+            if behavior == B_EXPLODE { explode_now = 1 }
+            dead = 1
+        } else if g.point_in_solid(nx, ny) != 0 {
+            if behavior == B_EXPLODE { explode_now = 1 }
+            dead = 1
+        } else {
+            let cover_hit = g.cover_at(nx, ny)
+            if cover_hit != 0 {
+                if behavior == B_EXPLODE {
+                    explode_now = 1
+                } else {
+                    g.damage_cover((cover_hit - 1).to_u64(), dmg)
+                }
+                dead = 1
+            }
+        }
+        if explode_now != 0 {
+            g.explode_at(nx, ny, owner, dmg, EXPLODE_RADIUS)
+            g.bullets[b].active = 0
+            continue
+        }
+        if dead != 0 {
+            g.bullets[b].active = 0
+            continue
+        }
+
+        let hit: u32 = 0
+        if owner < 4 {
+            for e in 0..MAX_ENEMIES {
+                if g.enemies[e].active == 0 { continue }
+                if hypot(nx - g.enemies[e].x, ny - g.enemies[e].y) <= rr + g.enemies[e].radius {
+                    if behavior == B_PIERCE || behavior == B_BOOMERANG {
+                        let bit: u32 = 1 << e.to_u32()
+                        if (g.bullets[b].hit_mask & bit) != 0 { continue }
+                        g.bullets[b].hit_mask = g.bullets[b].hit_mask | bit
+                        g.hurt_enemy(e, dmg, owner)
+                        if behavior == B_PIERCE {
+                            if g.bullets[b].pierce > 0 { g.bullets[b].pierce -= 1 }
+                            if g.bullets[b].pierce == 0 { hit = 1; break }
+                        }
+                        continue
+                    }
+                    if behavior == B_EXPLODE {
+                        g.explode_at(nx, ny, owner, dmg, EXPLODE_RADIUS)
+                        hit = 1
+                        break
+                    }
+                    if behavior == B_CHAIN {
+                        g.hurt_enemy(e, dmg, owner)
+                        g.chain_from(e, owner, CHAIN_JUMPS, dmg)
+                        hit = 1
+                        break
+                    }
+                    g.hurt_enemy(e, dmg, owner)
+                    hit = 1
+                    break
+                }
+            }
+        } else {
+            for i in 0..MAX_PLAYERS {
+                if g.players[i].active == 0 || g.players[i].hp <= 0.0 { continue }
+                if hypot(nx - g.players[i].x, ny - g.players[i].y) <= rr + 4.0 {
+                    g.hurt_player(i, dmg, 2, g.bullets[b].source_kind)
+                    // Basilisk stone shards petrify: a 45% slow that lingers after
+                    // the hit. Sure Footed ignores the slow (the hit still hurts).
+                    if g.bullets[b].source_kind == 10 && g.players[i].hp > 0.0 && sure_footed(g.players[i]) == 0 {
+                        g.players[i].slow_t = maxf(g.players[i].slow_t, 1.9)
+                    }
+                    hit = 1
+                    break
+                }
+            }
+        }
+        if hit == 1 {
+            g.bullets[b].active = 0
+        } else {
+            g.bullets[b].x = nx
+            g.bullets[b].y = ny
+            g.bullets[b].vx = vx
+            g.bullets[b].vy = vy
+            g.bullets[b].life = life
+        }
+    }
+
+    // ---- enemies -------------------------------------------------------------------------------
+    for e in 0..MAX_ENEMIES {
+        if g.enemies[e].active == 0 { continue }
+        g.enemies[e].hit_flash = maxf(g.enemies[e].hit_flash - step, 0.0)
+        g.enemies[e].attack_t = maxf(g.enemies[e].attack_t - step, 0.0)
+        g.enemies[e].fire_cd = maxf(g.enemies[e].fire_cd - step, 0.0)
+        g.enemies[e].hit_cd = maxf(g.enemies[e].hit_cd - step, 0.0)
+        g.enemies[e].anim_t += step
+        g.enemies[e].moving = 0
+        let kind = g.enemies[e].kind
+        let ex = g.enemies[e].x
+        let ey = g.enemies[e].y
+
+        // Proximity + line-of-sight pull, with the Haunted Pan Flute extending the leash.
+        if g.enemies[e].aggro == 0 {
+            let best: f32 = 99999.0
+            let target: u32 = 4
+            for i in 0..MAX_PLAYERS {
+                let p = g.players[i]
+                if p.active == 0 || p.hp <= 0.0 { continue }
+                let d = hypot(p.x - ex, p.y - ey)
+                let leash = enemy_aggro(kind)
+                if (p.curse_mask & CURSE_FLUTE) != 0 { leash += 48.0 }
+                if d <= leash && g.los_clear(ex, ey, p.x, p.y) != 0 {
+                    if d < best { best = d; target = i.to_u32() }
+                }
+            }
+            if target != 4 {
+                g.enemies[e].aggro = 1
+                g.enemies[e].target = target
+            }
+        }
+        if g.enemies[e].aggro == 0 { continue }
+
+        // Sticky target. A visible flute-bearer becomes the preferred target.
+        let target = g.enemies[e].target
+        let tn: u32 = 0
+        if target < 4 {
+            let p = g.players[target.to_u64()]
+            if p.active != 0 && p.hp > 0.0 { tn = 1 }
+        }
+        if tn == 0 {
+            let best: f32 = 99999.0
+            for i in 0..MAX_PLAYERS {
+                let p = g.players[i]
+                if p.active == 0 || p.hp <= 0.0 { continue }
+                let d = hypot(p.x - ex, p.y - ey)
+                if d < best { best = d; target = i.to_u32(); tn = 1 }
+            }
+            g.enemies[e].target = target
+        }
+        let flute_target: u32 = 4
+        let flute_best: f32 = 99999.0
+        for i in 0..MAX_PLAYERS {
+            let p = g.players[i]
+            if p.active == 0 || p.hp <= 0.0 { continue }
+            if (p.curse_mask & CURSE_FLUTE) == 0 { continue }
+            let d = hypot(p.x - ex, p.y - ey)
+            if d <= 170.0 && g.los_clear(ex, ey, p.x, p.y) != 0 && d < flute_best {
+                flute_best = d
+                flute_target = i.to_u32()
+            }
+        }
+        if flute_target != 4 { target = flute_target; g.enemies[e].target = target }
+        if tn == 0 || target >= 4 { continue }
+
+        let ti = target.to_u64()
+        let tx = g.players[ti].x
+        let ty = g.players[ti].y
+        let dx = tx - ex
+        let dy = ty - ey
+        let dist = hypot(dx, dy) + 0.001
+        let dirx = dx / dist
+        let diry = dy / dist
+        let los = g.los_clear(ex, ey, tx, ty)
+        if kind >= 9 {
+            g.boss_tick(e, target, tx, ty, dist, los, step)
+            continue
+        }
+        let role = enemy_role(kind)
+        let speed = enemy_speed(kind)
+        let mvx: f32 = 0.0
+        let mvy: f32 = 0.0
+        let move_speed = speed
+
+        if role == 0 {
+            if dist > 8.0 { mvx = dirx; mvy = diry }
+        } else if kind == 11 {
+            // Owlbear boss: bullies forward, but still fires its fan.
+            if dist > 14.0 { mvx = dirx; mvy = diry }
+        } else {
+            let pmin = enemy_pref_min(kind)
+            let pmax = enemy_pref_max(kind)
+            if los == 0 {
+                mvx = dirx
+                mvy = diry
+            } else if dist < pmin {
+                mvx = -dirx
+                mvy = -diry
+            } else if dist > pmax {
+                mvx = dirx
+                mvy = diry
+            } else {
+                let side = if e % 2 == 0 { 1.0 } else { -1.0 }
+                mvx = -diry * side
+                mvy = dirx * side
+                move_speed *= 0.55
+            }
+        }
+
+        if mvx != 0.0 || mvy != 0.0 {
+            let tx2 = ex + mvx * move_speed * step
+            let ty2 = ey + mvy * move_speed * step
+            let moved: u32 = 0
+            if g.blocked(tx2, ey, g.enemies[e].radius) == 0 { g.enemies[e].x = tx2; moved = 1 }
+            if g.blocked(g.enemies[e].x, ty2, g.enemies[e].radius) == 0 { g.enemies[e].y = ty2; moved = 1 }
+            g.enemies[e].moving = moved
+        }
+
+        // Face the target (used for Pixelwright 4-dir sprites and 0x72 flipping).
+        if dx.abs() > dy.abs() {
+            g.enemies[e].face = if dx < 0.0 { FACE_LEFT } else { FACE_RIGHT }
+        } else {
+            g.enemies[e].face = if dy < 0.0 { FACE_UP } else { FACE_DOWN }
+        }
+
+        // Shooting. Only with clear line of sight.
+        if role != 0 && los != 0 {
+            if g.enemies[e].fire_cd <= 0.0 && dist < 150.0 {
+                g.fan_enemy_bullets(e, tx, ty)
+                g.enemies[e].fire_cd = enemy_fire_cd(kind) * (0.82 + g.roll() * 0.36)
+                g.enemies[e].attack_t = 0.34
+            }
+        }
+
+        // Contact damage for melee enemies (and the owlbear boss).
+        if role == 0 || kind == 11 {
+            if dist < g.enemies[e].radius + 4.0 && g.enemies[e].hit_cd <= 0.0 {
+                g.hurt_player(ti, 1.0, 1, kind)
+                g.enemies[e].hit_cd = enemy_contact_cd(kind)
+            }
+        }
+    }
+
+    // ---- pickups -------------------------------------------------------------------------------
+    for k in 0..MAX_PICKUPS {
+        if g.pickups[k].active == 0 { continue }
+        g.pickups[k].t += step
+    }
+
+    // ---- phase transitions ----------------------------------------------------------------------
+    if g.alive_count() == 0 {
+        g.phase = PHASE_END
+        g.win = 0
+        return
+    }
+    // Every map unlocks its exits once the roster is empty. On a combat map
+    // that is the moment the floor counts as cleared; The Fence's camp counts
+    // nothing (so skipping the shop never costs a floor).
+    if g.enemies_left == 0 {
+        for d in 0..MAX_DOORS {
+            if g.doors[d].active != 0 { g.doors[d].open = 1 }
+        }
+        if g.map_kind == 0 && g.room_cleared == 0 {
+            g.room_cleared = 1
+            // Skirmish and side rooms open their doors like any cleared room,
+            // but only a guardian room counts toward the maps-cleared total.
+            if g.skirmish_room == 0 { g.cleared += 1 }
+        }
+    }
+    // 0 = no exit; 1..MAX_DOORS = the doorway a living hero stepped into.
+    g.exit_door = 0
+    for d in 0..MAX_DOORS {
+        if g.exit_door == 0 && g.doors[d].active != 0 && g.doors[d].open != 0 {
+            let door = g.doors[d]
+            for i in 0..MAX_PLAYERS {
+                let p = g.players[i]
+                if g.exit_door == 0 && p.active != 0 && p.hp > 0.0 && point_in_rect(p.x, p.y, door.x, door.y, door.w, door.h) != 0 {
+                    g.exit_door = d.to_u32() + 1
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Exported configuration / actions
+// ---------------------------------------------------------------------------
+
+@export("spike_state_bytes")
+pub fn state_bytes() -> u32 { std.mem.size_of<Game>().to_u32() }
+
+@export("spike_init")
+pub fn spike_init(mut g: Game, seed: u32, active_mask: u32) { g.init(seed, active_mask) }
+
+@export("spike_tick")
+pub fn spike_tick(mut g: Game, input: [f32], dt: f32) { g.tick(input, dt) }
+
+@export("spike_begin_floor")
+pub fn spike_begin_floor(mut g: Game, floor: u32) { g.start_floor(floor) }
+
+@export("spike_add_door")
+pub fn spike_add_door(mut g: Game, slot: u32, x: f32, y: f32, w: f32, h: f32) -> u32 {
+    g.add_door(slot, x, y, w, h)
+}
+
+@export("spike_set_map_kind")
+pub fn spike_set_map_kind(mut g: Game, kind: u32) -> u32 { g.set_map_kind(kind) }
+
+@export("spike_set_spawn")
+pub fn spike_set_spawn(mut g: Game, slot: u32, x: f32, y: f32) -> u32 {
+    g.set_spawn(slot.to_u64(), x, y)
+}
+
+@export("spike_add_solid")
+pub fn spike_add_solid(mut g: Game, x: f32, y: f32, w: f32, h: f32) -> u32 {
+    for i in 0..MAX_SOLIDS {
+        if g.solids[i].active == 0 {
+            g.solids[i].active = 1
+            g.solids[i].x = x
+            g.solids[i].y = y
+            g.solids[i].w = w
+            g.solids[i].h = h
+            return 1
+        }
+    }
+    0
+}
+
+@export("spike_add_cover")
+pub fn spike_add_cover(mut g: Game, x: f32, y: f32, w: f32, h: f32, hp: f32) -> u32 {
+    for i in 0..MAX_COVERS {
+        if g.covers[i].active == 0 {
+            g.covers[i].active = 1
+            g.covers[i].x = x
+            g.covers[i].y = y
+            g.covers[i].w = w
+            g.covers[i].h = h
+            g.covers[i].hp = hp
+            g.covers[i].max_hp = hp
+            return 1
+        }
+    }
+    0
+}
+
+@export("spike_add_hazard")
+pub fn spike_add_hazard(mut g: Game, x: f32, y: f32, w: f32, h: f32, kind: u32) -> u32 {
+    for i in 0..MAX_HAZARDS {
+        if g.hazards[i].active == 0 {
+            g.hazards[i].active = 1
+            g.hazards[i].kind = kind
+            g.hazards[i].x = x
+            g.hazards[i].y = y
+            g.hazards[i].w = w
+            g.hazards[i].h = h
+            return 1
+        }
+    }
+    0
+}
+
+@export("spike_add_enemy")
+pub fn spike_add_enemy(mut g: Game, kind: u32, x: f32, y: f32) -> u32 {
+    for i in 0..MAX_ENEMIES {
+        if g.enemies[i].active == 0 {
+            let hp = enemy_max_hp(kind)
+            g.enemies[i].active = 1
+            g.enemies[i].kind = kind
+            g.enemies[i].x = x
+            g.enemies[i].y = y
+            g.enemies[i].hp = hp
+            g.enemies[i].max_hp = hp
+            g.enemies[i].radius = enemy_radius(kind)
+            g.enemies[i].aggro = 0
+            g.enemies[i].target = 4
+            g.enemies[i].face = FACE_DOWN
+            g.enemies[i].anim_t = 0.0
+            g.enemies[i].hit_flash = 0.0
+            g.enemies[i].attack_t = 0.0
+            g.enemies[i].fire_cd = enemy_fire_cd(kind) * (0.55 + g.roll() * 0.7)
+            g.enemies[i].hit_cd = 0.0
+            g.enemies[i].moving = 0
+            g.enemies[i].phase = 1
+            g.enemies[i].shift_t = 0.0
+            g.enemies[i].special_t = 0.0
+            g.enemies[i].special_cd = boss_initial_special_cd(kind) * (0.75 + g.roll() * 0.35)
+            g.enemies[i].special_kind = 0
+            g.enemies[i].special_dir = 0.0
+            g.enemies[i].special_x = 0.0
+            g.enemies[i].special_y = 0.0
+            g.enemies[i].special_chain = 0
+            g.enemies_left += 1
+            return 1
+        }
+    }
+    0
+}
+
+@export("spike_add_pickup")
+pub fn spike_add_pickup(mut g: Game, kind: u32, x: f32, y: f32) -> u32 {
+    for i in 0..MAX_PICKUPS {
+        if g.pickups[i].active == 0 {
+            g.pickups[i].active = 1
+            g.pickups[i].kind = kind
+            g.pickups[i].x = x
+            g.pickups[i].y = y
+            g.pickups[i].t = 0.0
+            return 1
+        }
+    }
+    0
+}
+
+@export("spike_buy")
+pub fn spike_buy(mut g: Game, player: u32, slot: u32) -> u32 { g.buy(player, slot) }
+
+@export("spike_set_hero")
+pub fn spike_set_hero(mut g: Game, slot: u32, hero: u32) -> u32 { g.set_hero(slot, hero) }
+
+@export("spike_add_coins")
+pub fn spike_add_coins(mut g: Game, amount: u32) -> u32 { g.add_coins(amount) }
+
+/// High half of blessing_pack2: ids 13-16 in four-bit nibbles.
+@export("spike_blessing_hi")
+pub fn spike_blessing_hi(g: Game, player: u32) -> u32 {
+    if player >= 4 { return 0 }
+    (g.players[player.to_u64()].blessing_pack2 >> 16) & 0xffff
+}
+
+/// Nine Lives charges left on the current map.
+@export("spike_lives")
+pub fn spike_lives(g: Game, player: u32) -> u32 {
+    if player >= 4 { return 0 }
+    g.players[player.to_u64()].lives
+}
+
+@export("spike_prepare_shop")
+pub fn spike_prepare_shop(mut g: Game) -> u32 { g.prepare_shop() }
+
+@export("spike_redeem")
+pub fn spike_redeem(mut g: Game, player: u32, choice: u32) -> u32 { g.redeem(player, choice) }
+
+@export("spike_finish")
+pub fn spike_finish(mut g: Game, win: u32) {
+    g.phase = PHASE_END
+    g.win = if win != 0 { 1 } else { 0 }
+}
+
+// ---------------------------------------------------------------------------
+// Read-only exports
+// ---------------------------------------------------------------------------
+
+pub fn Game.snapshot(g: Game, mut out: [f32]) -> u32 {
+    if out.len() < SNAP_FLOATS { return 0 }
+    out[0] = g.phase.to_f32()
+    out[1] = g.time
+    out[2] = g.enemies_left.to_f32()
+    out[3] = g.kills.to_f32()
+    out[4] = g.active_mask.to_f32()
+    out[5] = g.win.to_f32()
+    out[6] = g.shop_ready.to_f32()
+    let bcount: u64 = 0
+    for i in 0..MAX_BULLETS {
+        if g.bullets[i].active != 0 { bcount += 1 }
+    }
+    out[7] = bcount.to_f32()
+    out[8] = g.floor.to_f32()
+    out[9] = g.coins.to_f32()
+    out[10] = g.shop_w0.to_f32()
+    out[11] = g.shop_w1.to_f32()
+    out[12] = weapon_price(g.shop_w0).to_f32()
+    out[13] = weapon_price(g.shop_w1).to_f32()
+    // Shared one-copy stock: bit 0 = left display sold, bit 1 = right display sold.
+    let sold: u32 = 0
+    if g.shop_w0 == 0 { sold = sold | 1 }
+    if g.shop_w1 == 0 { sold = sold | 2 }
+    out[14] = sold.to_f32()
+    out[15] = g.cleared.to_f32()
+
+    // Players at 16, 25 floats each.
+    for i in 0..MAX_PLAYERS {
+        let p = g.players[i]
+        let at = 16 + i * 25
+        out[at + 0] = p.x
+        out[at + 1] = p.y
+        out[at + 2] = p.hp
+        out[at + 3] = p.max_hp
+        out[at + 4] = p.aim_x
+        out[at + 5] = p.aim_y
+        out[at + 6] = p.face.to_f32()
+        out[at + 7] = p.moving.to_f32()
+        out[at + 8] = p.anim_t
+        out[at + 9] = p.risk.to_f32()
+        // Low byte: curse bits. High 16 bits: the low half of blessing pack 2
+        // (ids 9-12). 24 bits fit exactly in an f32, keeping the snapshot layout
+        // unchanged. Blessings 13-16 and Nine Lives charges are read via
+        // spike_blessing_hi / spike_lives instead.
+        out[at + 10] = (p.curse_mask | ((p.blessing_pack2 & 0xffff) << 8)).to_f32()
+        out[at + 11] = p.blessing_pack.to_f32()
+        out[at + 12] = p.ability_cd
+        out[at + 13] = p.ability_pulse
+        out[at + 14] = p.hit_flash
+        out[at + 15] = p.shield.to_f32()
+        out[at + 16] = p.active.to_f32()
+        out[at + 17] = p.weapon_id.to_f32()
+        out[at + 18] = p.ability_id.to_f32()
+        out[at + 19] = p.attack_t
+        out[at + 20] = p.zoomies_t
+        out[at + 21] = p.invuln_t
+        out[at + 22] = p.mirror_t
+        out[at + 23] = p.hazard_cd
+        out[at + 24] = p.slow_t
+    }
+
+    // Enemies at 116, 20 floats each. Boss phases and special telegraphs ride after
+    // the original 12 fields so the renderer can draw cones, lanes and phase pips.
+    for i in 0..MAX_ENEMIES {
+        let e = g.enemies[i]
+        let at = 116 + i * 20
+        out[at + 0] = e.x
+        out[at + 1] = e.y
+        out[at + 2] = e.hp
+        out[at + 3] = e.max_hp
+        out[at + 4] = e.kind.to_f32()
+        out[at + 5] = e.hit_flash
+        out[at + 6] = e.anim_t
+        out[at + 7] = e.active.to_f32()
+        out[at + 8] = e.aggro.to_f32()
+        out[at + 9] = e.face.to_f32()
+        out[at + 10] = e.attack_t
+        out[at + 11] = e.moving.to_f32()
+        out[at + 12] = e.phase.to_f32()
+        out[at + 13] = e.shift_t
+        out[at + 14] = e.special_t
+        out[at + 15] = e.special_kind.to_f32()
+        out[at + 16] = e.special_dir
+        out[at + 17] = e.special_x
+        out[at + 18] = e.special_y
+        out[at + 19] = e.radius
+    }
+
+    // Bullets at 356, 8 floats each, packed.
+    let n: u64 = 0
+    for i in 0..MAX_BULLETS {
+        if g.bullets[i].active == 0 { continue }
+        let b = g.bullets[i]
+        let at = 356 + n * 8
+        out[at + 0] = b.x
+        out[at + 1] = b.y
+        out[at + 2] = b.vx
+        out[at + 3] = b.vy
+        out[at + 4] = b.owner.to_f32()
+        out[at + 5] = b.radius
+        out[at + 6] = b.source_kind.to_f32()
+        out[at + 7] = b.behavior.to_f32()
+        n += 1
+    }
+
+    // Pickups at 1380, 4 floats each.
+    for i in 0..MAX_PICKUPS {
+        let k = g.pickups[i]
+        let at = 1380 + i * 4
+        out[at + 0] = k.x
+        out[at + 1] = k.y
+        out[at + 2] = k.kind.to_f32()
+        out[at + 3] = k.active.to_f32()
+    }
+
+    // Covers at 1412, 7 floats each.
+    for i in 0..MAX_COVERS {
+        let c = g.covers[i]
+        let at = 1412 + i * 7
+        out[at + 0] = c.x
+        out[at + 1] = c.y
+        out[at + 2] = c.w
+        out[at + 3] = c.h
+        out[at + 4] = c.hp
+        out[at + 5] = c.max_hp
+        out[at + 6] = c.active.to_f32()
+    }
+    // Map / doors at 1468, 16 floats: kind, room cleared, exit door, shop ready,
+    // then two doors of [x, y, w, h, open, active].
+    out[1468] = g.map_kind.to_f32()
+    out[1469] = g.room_cleared.to_f32()
+    out[1470] = g.exit_door.to_f32()
+    out[1471] = g.shop_ready.to_f32()
+    for d in 0..MAX_DOORS {
+        let at = 1472 + d * 6
+        let door = g.doors[d]
+        out[at + 0] = door.x
+        out[at + 1] = door.y
+        out[at + 2] = door.w
+        out[at + 3] = door.h
+        out[at + 4] = door.open.to_f32()
+        out[at + 5] = door.active.to_f32()
+    }
+    SNAP_FLOATS.to_u32()
+}
+
+pub fn Game.draft(g: Game, mut out: [f32]) -> u32 {
+    if out.len() < DRAFT_FLOATS { return 0 }
+    for i in 0..MAX_PLAYERS {
+        let at = i * 6
+        let p = g.players[i]
+        out[at + 0] = if p.active != 0 && g.shop_ready != 0 && p.risk > 0 { 1.0 } else { 0.0 }
+        out[at + 1] = p.risk.to_f32()
+        out[at + 2] = g.draft_opt0[i].to_f32()
+        out[at + 3] = g.draft_opt1[i].to_f32()
+        out[at + 4] = g.draft_opt2[i].to_f32()
+        out[at + 5] = g.draft_pick[i].to_f32()
+    }
+    DRAFT_FLOATS.to_u32()
+}
+
+pub fn Game.run_stats(g: Game, mut out: [f32]) -> u32 {
+    if out.len() < STATS_FLOATS { return 0 }
+    out[0] = g.floor.to_f32()
+    out[1] = g.cleared.to_f32()
+    out[2] = g.time
+    out[3] = g.kills.to_f32()
+    out[4] = g.coins.to_f32()
+    out[5] = g.win.to_f32()
+    out[6] = g.active_mask.to_f32()
+    out[7] = g.coins_earned.to_f32()
+    for i in 8..16 { out[i] = 0.0 }
+    for i in 0..MAX_PLAYERS {
+        let at = 16 + i * 12
+        out[at + 0] = g.players[i].active.to_f32()
+        out[at + 1] = g.kills_by[i].to_f32()
+        out[at + 2] = g.curse_picks[i].to_f32()
+        out[at + 3] = g.weapons_bought[i].to_f32()
+        out[at + 4] = g.downs[i].to_f32()
+        out[at + 5] = g.death_cause[i].to_f32()
+        out[at + 6] = g.death_actor[i].to_f32()
+        out[at + 7] = g.alive_time[i]
+        out[at + 8] = g.damage_dealt[i]
+        out[at + 9] = g.down_floor[i].to_f32()
+        out[at + 10] = g.abilities_used[i].to_f32()
+        out[at + 11] = 0.0
+    }
+    STATS_FLOATS.to_u32()
+}
+
+@export("spike_snapshot")
+pub fn spike_snapshot(g: Game, mut out: [f32]) -> u32 { g.snapshot(mut out) }
+
+@export("spike_draft")
+pub fn spike_draft(g: Game, mut out: [f32]) -> u32 { g.draft(mut out) }
+
+@export("spike_run_stats")
+pub fn spike_run_stats(g: Game, mut out: [f32]) -> u32 { g.run_stats(mut out) }

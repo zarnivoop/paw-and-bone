@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Paw &amp; Bone — Cursed Relics v0.19.0</title>
+  <link rel="icon" href="assets/heroes/whiskers-face.png?v=0.19.0">
+  <link rel="stylesheet" href="css/spike.css?v=0.19.0">
+</head>
+<body>
+  <div id="viewport">
+    <div id="stage">
+      <canvas id="game" width="1280" height="720" aria-label="Paw & Bone game canvas"></canvas>
+
+      <div id="hud" class="hidden">
+        <div id="hud-top"></div>
+        <div id="map-prompt" class="map-prompt hidden" role="status"></div>
+        <div id="boss-hud" class="boss-hud hidden" aria-live="polite"></div>
+        <div id="boss-banner" class="boss-banner hidden" role="status" aria-live="assertive"></div>
+        <div id="hud-buttons" class="hud-buttons">
+          <button id="pause-btn" class="hud-btn pause-btn" type="button">Pause / Inventory <kbd>Esc</kbd></button>
+          <button id="shop-guide-btn" class="hud-btn shop-guide-btn hidden" type="button">Shop guide <kbd>H</kbd></button>
+        </div>
+        <div id="hud-bottom">
+          <div id="hud-status"></div>
+          <div id="hud-controls">MOVE WASD/LS · AIM MOUSE/RS · FIRE LMB/RT<br>ABILITY Q/RMB · PAD X/RB · ACTION SPACE/Y · INVENTORY ESC · GUIDE H</div>
+        </div>
+      </div>
+
+      <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
+      <div id="toast" class="hidden" role="status"></div>
+
+      <div id="start" class="overlay" role="dialog" aria-labelledby="start-title">
+        <div class="start-panel">
+          <div id="start-party" class="start-party" aria-hidden="true"></div>
+          <div class="start-head">
+            <h1 id="start-title">Paw &amp; Bone</h1>
+            <p class="lede">A scrappy cat-and-dog guild. Cursed contracts. One very shady shopkeeper.</p>
+          </div>
+          <div class="start-menu" id="start-menu" role="menu" aria-label="Main menu">
+            <button type="button" id="menu-new" class="start-item" role="menuitem" data-menu="new">
+              <span class="start-item-title">New Game</span>
+              <span class="start-item-note" id="menu-new-note">Continue your saved guild</span>
+            </button>
+            <button type="button" id="menu-unlocks" class="start-item" role="menuitem" data-menu="unlocks">
+              <span class="start-item-title">Unlocks</span>
+              <span class="start-item-note" id="menu-unlocks-note">Badges, routes &amp; the guild record</span>
+            </button>
+            <button type="button" id="menu-about" class="start-item" role="menuitem" data-menu="about">
+              <span class="start-item-title">About</span>
+              <span class="start-item-note">How to play, controls &amp; credits</span>
+            </button>
+          </div>
+          <div id="start-profile" class="start-profile" aria-live="polite"></div>
+          <div class="start-footer">
+            <button id="demo-btn" class="link-btn" type="button">Watch 4-player demo</button>
+            <button id="pad-test-btn" class="link-btn pad-test-btn" type="button" title="Check connected controllers">Controller test</button>
+            <button id="fullscreen-btn" class="link-btn fullscreen-btn" type="button" title="Toggle fullscreen">Fullscreen</button>
+            <span class="start-version">v0.19.0</span>
+          </div>
+          <p class="start-hint">↑ ↓ choose · Enter / A confirm · F fullscreen</p>
+        </div>
+      </div>
+
+      <div id="about" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="about-title">
+        <div class="draft-panel about-panel">
+          <div class="fence-head">
+            <div>
+              <div class="kicker">ABOUT PAW &amp; BONE</div>
+              <h2 id="about-title">A scrappy guild. Cursed relics. One shady shopkeeper.</h2>
+            </div>
+            <div class="about-version">v0.19.0<br>vertical slice</div>
+          </div>
+          <div class="about-grid">
+            <section class="about-card">
+              <h3>How a run works</h3>
+              <p>Pick a hero, then choose a scenario pin on the <b>Missions</b> page. Every map has two main rooms: clear the <b>skirmish room</b> first (a short fight against the guild's non-boss foes), then step into the <b>guardian room</b>. A cleared skirmish room also opens a left-hand <b>side room</b> — an optional treasure chamber with three heavier guards, two crates and a guaranteed weapon; from there you can visit The Fence before the guardian or head straight in. After a guardian falls, choose the camp door (The Fence is an optional detour) or the onward door; the last map's guardian room — or its post-guardian camp — closes the route. Only the guardian room counts a map as cleared. Wins pay the <b>guild purse</b>, clear the pin and can unlock new pins; badges unlock the strangest jobs. Wipes still count toward your record, but pay nothing. Every run is saved in this browser: <b>New Game</b> continues your saved guild, and demo runs never touch it.</p>
+              <h3>Boss fights</h3>
+              <p>Every map ends in a guardian room: <b>King Slime</b> in the glade, <b>Kitsune</b> in the oasis, <b>Basilisk</b> in the ruins, and the vault is a sequential finale — <b>Owlbear</b>'s room, then <b>Griffin</b>'s. They change form and pattern as their health drops — two phases each, three for the Griffin. A wide boss panel shows the guardian's name above a long health bar, with phase pips and a live attack warning; floor telegraphs (lanes, cones, rings) mark where the next hit lands.</p>
+              <h3>Who is The Fence?</h3>
+              <p>The guild's shopkeeper: a <b>tanuki</b> (a raccoon-dog from Japanese folklore, often shown as a tricky trader). <b>“Fence”</b> is old slang for someone who buys and sells goods — sometimes shady ones. He never fights: he runs the camp shop, revives downed heroes and takes a cut of every closed contract.</p>
+            </section>
+            <section class="about-card">
+              <h3>Controls</h3>
+              <table class="about-keys">
+                <tr><th></th><th>Keyboard + mouse</th><th>Gamepad</th></tr>
+                <tr><td>Move / aim</td><td>WASD / mouse</td><td>LS / RS</td></tr>
+                <tr><td>Fire / ability</td><td>LMB or J / Q or RMB</td><td>RT or A / X or RB</td></tr>
+                <tr><td>Action (pick up, buy, redeem)</td><td>Space (E / F in camp)</td><td>Y (B in camp)</td></tr>
+                <tr><td>Stock guide / pause</td><td>H / Esc or P</td><td>Back / Start</td></tr>
+                <tr><td>Unlocks</td><td>L</td><td>Y (start page or Missions)</td></tr>
+                <tr><td>Menus</td><td>Arrows / Enter / Esc</td><td>D-pad / A / B (or Select/Back)</td></tr>
+                <tr><td>Fullscreen</td><td>F or the footer Fullscreen button</td><td>Start-page Fullscreen button</td></tr>
+              </table>
+              <p class="about-small">The start page's <b>Controller test</b> (or T) shows connected pads, mappings and pressed buttons.</p>
+              <h3>Credits</h3>
+              <p class="about-small">Art and audio: Ninja Adventure (CC0), Pixel Crawler, 8-bit Adventure Pack (CC0), 0x72 (CC0), Pixelwright Fantasy Creatures v2.0 (free commercial) and Tiny Tileset Boss Pack LITE (free commercial), plus original guild heroes, arenas, camp, doors, signs, weapon/blessing icons and the pixel-art Missions page. The v0.13 soundtrack and sound effects are original, synthesized from code. No paid assets; $0 spent. Built on Blood 0.0.23 with a Canvas 2D + HTML/CSS shell.</p>
+            </section>
+          </div>
+          <div class="lobby-actions about-actions">
+            <button id="about-close" class="primary" type="button">Back to menu</button>
+          </div>
+          <p class="footnote">Esc / B / Enter closes. Start page: New Game · Unlocks · About.</p>
+        </div>
+      </div>
+
+      <div id="lobby" class="overlay hidden" role="dialog" aria-labelledby="hero-select-title">
+        <div class="lobby-panel hero-select-panel">
+          <div class="lobby-head">
+            <div class="lobby-title-block">
+              <div class="kicker">NEW GAME · PICK YOUR HERO</div>
+              <h1 id="hero-select-title">Who's joining?</h1>
+              <p class="lede">Each guildmate brings their own weapon and ability.</p>
+            </div>
+            <button id="lobby-back" class="ghost hero-back" type="button">← Main menu</button>
+          </div>
+          <div class="lobby-step">
+            <span class="step-hint" id="lobby-hint">Press <b>Enter / OK</b> to join P1 · pick a hero with <b>◀ ▶</b> or <b>A / D</b> · pads: any button joins; <b>D-pad / LB / RB</b> switches.</span>
+          </div>
+          <div id="lobby-slots" class="slots"></div>
+          <div id="lobby-roster" class="lobby-roster" aria-label="Guild roster"></div>
+          <div class="lobby-actions">
+            <button id="join-kbm" type="button">Join with keyboard + mouse</button>
+            <button id="start-btn" class="primary" type="button">Join &amp; pick a hero ▸</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="contract-board" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="contract-board-title">
+        <div class="draft-panel guild-map-panel">
+          <div class="contract-head guild-map-head">
+            <div>
+              <div class="kicker">MISSIONS</div>
+              <h2 id="contract-board-title">Choose a job.</h2>
+              <p class="lede small">Seven scenario pins across forest, oasis, ruins and vault. Win a route to pay the guild purse and open new pins; badges unlock the strangest jobs. Each pin shows its own route, reward and modifiers.</p>
+            </div>
+            <div id="contract-meta" class="contract-meta"></div>
+          </div>
+          <div class="guild-map-body">
+            <div class="guild-map-canvas">
+              <img class="guild-map-art" src="assets/rooms/guild-map.png" alt="" draggable="false">
+              <div id="map-nodes" class="map-nodes"></div>
+            </div>
+            <aside id="scenario-detail" class="scenario-detail" aria-live="polite"></aside>
+          </div>
+          <div class="lobby-actions contract-actions">
+            <button id="contract-back" class="ghost" type="button">← Back to lobby</button>
+            <button id="map-ledger-btn" class="ghost" type="button">Unlocks <kbd>L</kbd></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="ledger" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ledger-title">
+        <div class="draft-panel ledger-panel">
+          <div class="fence-head">
+            <div>
+              <div class="kicker">GUILD UNLOCKS</div>
+              <h2 id="ledger-title">Unlocks.</h2>
+              <p class="lede small">Badges, routes and the guild record saved in this browser. Wipes still count toward the record.</p>
+            </div>
+            <div id="ledger-meta" class="contract-meta"></div>
+          </div>
+          <div id="ledger-body" class="ledger-body"></div>
+          <div class="lobby-actions">
+            <button id="ledger-close" class="primary" type="button">Back</button>
+          </div>
+          <p class="footnote">L / Y / Esc / B closes. Demo runs never touch the guild record. Saved locally in this browser; clearing site data resets it.</p>
+        </div>
+      </div>
+
+      <div id="shop-guide" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="shop-guide-title">
+        <div class="draft-panel shop-guide-panel">
+          <div class="fence-head">
+            <div>
+              <div class="kicker">THE FENCE'S STOCK</div>
+              <h2 id="shop-guide-title">What each offering does.</h2>
+              <p class="lede small">Walk to an altar or weapon display and press <b>Space</b> / <b>Y</b> (or <b>E</b> / <b>B</b>). Each altar use redeems one curse; weapon displays are one-copy stock and disappear when bought.</p>
+            </div>
+            <div id="shop-guide-meta" class="fence-meta"></div>
+          </div>
+          <div id="shop-guide-body" class="shop-guide-body"></div>
+          <div class="lobby-actions">
+            <button id="shop-guide-close" class="primary" type="button">Back to the camp</button>
+          </div>
+          <p class="footnote">H / Esc / pad Back closes. Stand near a display or altar to see its effect in the prompt too.</p>
+        </div>
+      </div>
+
+      <div id="pause" class="overlay hidden">
+        <div class="draft-panel pause-panel">
+          <div class="fence-head">
+            <div>
+              <div class="kicker">PAUSED · CONTRACT ON HOLD</div>
+              <h2 id="pause-title">Check your pockets.</h2>
+            </div>
+            <div id="pause-meta" class="fence-meta"></div>
+          </div>
+          <div id="pause-players" class="pause-players"></div>
+          <div class="lobby-actions pause-actions">
+            <button id="pause-resume" class="primary" type="button">Resume</button>
+            <button id="pause-abandon" class="ghost" type="button">Abandon contract</button>
+          </div>
+          <p class="footnote pause-footnote">Hover or focus an item for its effect. The room is frozen while this menu is open. Esc / Start / B resumes; D-pad / ← → + A chooses Resume or Abandon.</p>
+        </div>
+      </div>
+
+      <div id="pad-test" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pad-test-title">
+        <div class="draft-panel pad-test-panel">
+          <div class="kicker">CONTROLLER TEST</div>
+          <h2 id="pad-test-title">Are the pads reaching the browser?</h2>
+          <p id="pad-test-summary" class="lede small"></p>
+          <div id="pad-test-body" class="pad-test-body"></div>
+          <div class="lobby-actions pad-test-actions">
+            <button id="pad-test-close" class="primary" type="button">Back</button>
+          </div>
+          <p class="footnote">Press a button on each controller; pads only appear after their first press. Expected layout: <b>A</b> join/confirm, <b>B</b> back/camp, <b>X/RB</b> ability, <b>Y</b> action, <b>RT/A</b> fire, <b>Back</b> guide, <b>Start</b> pause, <b>D-pad</b> 12–15, sticks on axes 0–3. <b>T</b> / pad <b>B</b> / <b>Start</b> / Esc closes this test. If no pad appears, the browser is not exposing the Gamepad API.</p>
+        </div>
+      </div>
+
+      <div id="end" class="overlay hidden">
+        <div class="end-panel end-panel-wide" id="end-panel">
+          <div class="kicker" id="end-kicker">CONTRACT REPORT</div>
+          <h2 id="end-title">CONTRACT CLOSED</h2>
+          <p id="end-sub" class="lede small"></p>
+          <div id="end-stats" class="end-stats"></div>
+          <div id="end-unlocks" class="end-unlocks hidden"></div>
+          <div id="end-killers" class="end-killers hidden"></div>
+          <div id="end-picks" class="end-picks"></div>
+          <p id="end-pad-hint" class="end-pad-hint">D-pad / ← → choose · A / Enter confirm · B / Esc back to lobby</p>
+          <div class="lobby-actions">
+            <button id="again-btn" class="primary" type="button">Run it again</button>
+            <button id="board-btn" class="ghost hidden" type="button">Pick another contract</button>
+            <button id="lobby-btn" class="ghost" type="button">Back to lobby</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="audio-hint" class="audio-hint hidden" role="status" aria-live="polite">Sound is blocked by the browser — press OK on the remote or click once to enable.</div>
+
+      <div id="loading" class="overlay">
+        <div class="loading-box">
+          <div class="kicker">LOADING</div>
+          <h2>Letting the cat out of the bag…</h2>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    // If startup throws before the loading veil is lifted, surface it instead of
+    // leaving a blank loading screen. A stale module cache is the usual cause;
+    // the versioned URLs and no-store server make that impossible after a reload.
+    (function () {
+      window.__pawboneBootError = function (message) {
+        if (window.__pawboneBootFailed) return;
+        window.__pawboneBootFailed = true;
+        var loader = document.getElementById('loading');
+        if (!loader) return;
+        loader.classList.remove('hidden');
+        var box = loader.querySelector('.loading-box');
+        if (!box) return;
+        box.innerHTML = '';
+        var kicker = document.createElement('div');
+        kicker.className = 'kicker';
+        kicker.textContent = 'COULD NOT START';
+        var title = document.createElement('h2');
+        title.textContent = 'The guild tripped on the threshold.';
+        var detail = document.createElement('p');
+        detail.textContent = message || 'A script failed to start.';
+        var hint = document.createElement('p');
+        hint.style.opacity = '0.78';
+        hint.textContent = 'Hard-refresh (Ctrl/Cmd+Shift+R), or open /?v=0.19.0 to fetch a fresh build.';
+        box.appendChild(kicker);
+        box.appendChild(title);
+        box.appendChild(detail);
+        box.appendChild(hint);
+      };
+      window.addEventListener('error', function (e) {
+        var loader = document.getElementById('loading');
+        if (loader && !loader.classList.contains('hidden')) {
+          window.__pawboneBootError(e.message || 'Script error');
+        }
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        var loader = document.getElementById('loading');
+        if (loader && !loader.classList.contains('hidden')) {
+          window.__pawboneBootError((e.reason && e.reason.message) || String(e.reason || 'Startup failed'));
+        }
+      });
+      // Loading a module is a script-element error, not a window error, so the
+      // module tag handles that case; this watchdog also catches a stalled start.
+      setTimeout(function () {
+        var loader = document.getElementById('loading');
+        if (loader && !loader.classList.contains('hidden')) {
+          window.__pawboneBootError('Startup did not finish within 15 seconds. A script or asset may have failed to load.');
+        }
+      }, 15000);
+    })();
+  </script>
+  <script type="module" src="js/main.js?v=0.19.0"
+          onerror="window.__pawboneBootError('The game script failed to load (js/main.js).')"></script>
+</body>
+</html>

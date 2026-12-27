@@ -1,0 +1,13 @@
+Tiny Tileset - Boss Pack LITE (Free King Slime boss)
+https://tinytileset.itch.io/top-down-boss-pack-free
+Full pack: https://tinytileset.itch.io/top-down-boss-pack
+King Slime sheet v1 (64x64, 4 directions, 144 frames), downloaded 27 Dec 2026.
+
+License (from the pack README and itch page, verbatim terms):
+- Free for personal and commercial games.
+- Edit freely. Credit to Tiny Tileset (https://tinytileset.itch.io) is appreciated but not required.
+- Don't resell or redistribute these assets as an asset pack, as-is or modified.
+- No NFT use.
+
+AI disclosure (itch "Content" field, verified 27 Dec 2026): "No generative AI was used".
+The full Boss Pack and all Tiny Tileset packs reviewed use the same license terms.

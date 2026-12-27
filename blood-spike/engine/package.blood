@@ -1,0 +1,9 @@
+Package {
+    name: "spike"
+    version: "0.1.0"
+    src: "."
+    entry: "spike.root"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["spike_*"] }
+}

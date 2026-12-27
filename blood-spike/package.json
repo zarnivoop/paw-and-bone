@@ -1,0 +1,13 @@
+{
+  "name": "paw-and-bone",
+  "version": "0.19.0",
+  "private": true,
+  "description": "Paw & Bone \u2014 a 1\u20134 player local co-op top-down action roguelike slice. Blood 0.0.23 rules in WebAssembly, readable hero select with switchable guild heroes, a three-contract job board over four maps, optional camp shop, reusable altars, one-copy shared stock, a guild purse, ability-first HUD cards with clear cooldown meters, hero idle breathing + a calm Fence idle, a compact wipe report with animated killer cards, controller-only end/pause navigation, a Controller test and audio unlock, separated weapon VITALS tiles and 13 behaviour-distinct weapons.",
+  "type": "module",
+  "scripts": {
+    "build": "sh scripts/build.sh",
+    "test": "node --test tests/engine.test.mjs tests/input.test.mjs tests/render.test.mjs tests/feedback.test.mjs tests/contracts.test.mjs tests/profile.test.mjs tests/vitals.test.mjs tests/killers.test.mjs tests/bosses.test.mjs",
+    "test:browser": "node tests/browser-smoke.cjs",
+    "serve": "sh scripts/serve.sh"
+  }
+}

@@ -1,0 +1,5 @@
+.tools/
+.cache/
+references/
+node_modules/
+*.log

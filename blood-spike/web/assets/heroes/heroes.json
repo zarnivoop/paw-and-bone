@@ -1,0 +1,1025 @@
+{
+  "meta": {
+    "game": "Paw & Bone",
+    "asset": "Guild heroes (8 playable characters)",
+    "version": 2,
+    "release": "v0.15.0",
+    "heroCount": 8,
+    "heroIds": [
+      "whiskers",
+      "marmalade",
+      "biscuit",
+      "mochi",
+      "pickle",
+      "tofu",
+      "bramble",
+      "pepper"
+    ],
+    "v15Heroes": [
+      "pickle",
+      "tofu",
+      "bramble",
+      "pepper"
+    ],
+    "generatedBy": "heroes-gen.py (hand-authored pixel art; Pillow build)",
+    "cell": 20,
+    "columns": 10,
+    "rows": 4,
+    "sheetWidth": 200,
+    "sheetHeight": 80,
+    "directions": [
+      "down",
+      "left",
+      "right",
+      "up"
+    ],
+    "rowOrder": {
+      "down": 0,
+      "left": 1,
+      "right": 2,
+      "up": 3
+    },
+    "pivot": {
+      "x": 10,
+      "y": 18
+    },
+    "cellBounds": {
+      "transparentMarginPx": 1,
+      "contentBox": {
+        "x": 1,
+        "y": 1,
+        "w": 18,
+        "h": 18
+      }
+    },
+    "background": "transparent (alpha 0 or 255 only, hard pixel edges, no anti-aliasing)",
+    "scaleGuidance": "Designed to be drawn 1:1 in a 320x180 native-pixel world at 4x (see heroes-preview.png), 16px tiles; readable at 2x-4x.",
+    "preview": {
+      "file": "heroes-preview.png",
+      "scale": 8,
+      "background": "#181A20"
+    },
+    "v15Preview": {
+      "file": "heroes-v15-preview.png",
+      "scale": 10,
+      "background": "#181A20",
+      "heroes": [
+        "pickle",
+        "tofu",
+        "bramble",
+        "pepper"
+      ],
+      "frames": [
+        "idle frame 0",
+        "attack strike frame 7"
+      ],
+      "note": "Focused rows-per-hero contact sheet for the four v0.15.0 heroes: all four directions x (idle A, attack strike), labelled with name/role, accent colour and palette."
+    },
+    "guildAccent": {
+      "name": "Guild teal neckerchief with gold guild tag",
+      "teal": "#2EB8A8",
+      "tealLight": "#7CE8D4",
+      "tealShadow": "#18787A",
+      "tagGold": "#F7D258",
+      "tagShade": "#B07C2C",
+      "notes": "Every hero wears the same teal kerchief band + bib + gold tag on the front/chest; the back view shows the knot instead of the tag, and the side rows keep the band/bib/tag visible. Attack slashes carry cream + guild-teal edges."
+    },
+    "outline": "#141B1B",
+    "directionNotes": "down and up are authored directly; left is authored as the profile facing left and right is its exact horizontal mirror (accent, slash and pose mirror with it).",
+    "heroAccents": {
+      "pickle": "#A78BFA",
+      "tofu": "#5FD4C4",
+      "bramble": "#F472B6",
+      "pepper": "#FF9F43"
+    },
+    "heroAccentNote": "Each v0.15.0 hero also carries its HUD accent colour on its prop/trim: Pickle violet scout satchel + compass, Tofu teal medic satchel + cross, Bramble pink watch badge + lantern fire, Pepper orange mail satchel. All eight heroes still share the guild teal kerchief + gold tag.",
+    "sourceCredit": "Faceset colour/personality reference: Ninja Adventure asset pack by Pixel-boy & AAA (CC0): Cat, CatOrange, Dog and Dog2 for the original four heroes, plus CatBlack, CatWhite, DogBlack and DogOrange for v0.15.0 (Pickle, Tofu, Bramble, Pepper). All pixels in these sheets are original; no faceset pixels were copied."
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        0,
+        1
+      ],
+      "fps": 2.5,
+      "loop": true,
+      "note": "Frame 0 neutral; frame 1 body rises 1px (breath) and tail flicks. Marmalade and Pickle wink on frame 1."
+    },
+    "walk": {
+      "frames": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "fps": 10.0,
+      "loop": true,
+      "note": "4-frame bouncy step cycle: frame 2 left foot leads, 3 passing, 4 right foot leads, 5 passing. Down/up lift feet alternately; side rows stride the front/back leg."
+    },
+    "attack": {
+      "frames": [
+        6,
+        7
+      ],
+      "fps": 12.0,
+      "loop": false,
+      "hitFrame": 7,
+      "note": "Frame 6 windup (rear up / lean back, brows down, raised paws on down+up); frame 7 lunge with a cream+teal 3-claw slash FX in the facing direction. Hit window belongs on frame 7."
+    },
+    "hurt": {
+      "frames": [
+        8
+      ],
+      "fps": 1.0,
+      "loop": false,
+      "note": "Single-frame flinch: closed/wincing eyes, recoil pose (side/up knock back 1px; down/up body rises 1px), cream impact ticks."
+    },
+    "downed": {
+      "frames": [
+        9
+      ],
+      "fps": 1.0,
+      "loop": false,
+      "note": "KO pose: hero collapsed on the ground with closed eyes / face-away, kerchief + tag still visible, tail limp, small cream/teal soul wisp above."
+    }
+  },
+  "frameColumns": [
+    {
+      "col": 0,
+      "animation": "idle",
+      "label": "idle A"
+    },
+    {
+      "col": 1,
+      "animation": "idle",
+      "label": "idle B (flick)"
+    },
+    {
+      "col": 2,
+      "animation": "walk",
+      "label": "walk A"
+    },
+    {
+      "col": 3,
+      "animation": "walk",
+      "label": "walk B"
+    },
+    {
+      "col": 4,
+      "animation": "walk",
+      "label": "walk C"
+    },
+    {
+      "col": 5,
+      "animation": "walk",
+      "label": "walk D"
+    },
+    {
+      "col": 6,
+      "animation": "attack",
+      "label": "attack windup"
+    },
+    {
+      "col": 7,
+      "animation": "attack",
+      "label": "attack strike"
+    },
+    {
+      "col": 8,
+      "animation": "hurt",
+      "label": "hurt"
+    },
+    {
+      "col": 9,
+      "animation": "downed",
+      "label": "downed"
+    }
+  ],
+  "heroes": [
+    {
+      "id": "whiskers",
+      "name": "Whiskers",
+      "species": "cat",
+      "role": "Confident guild founder",
+      "tagline": "Old-school swagger, a load-bearing moustache and a guild to run.",
+      "identity": "Golden cat, big dark-brown handlebar moustache with highlight, brown-tipped ears, cream whiskers, gold tail with dark tip.",
+      "faceReference": "Ninja Adventure Cat faceset (golden cat, dark moustache)",
+      "file": "whiskers.png",
+      "sheet": "whiskers.png",
+      "sheetWidth": 200,
+      "sheetHeight": 80,
+      "cell": 20,
+      "columns": 10,
+      "rowCount": 4,
+      "directionOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "directionRows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "rows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 2.5,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 10.0,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            6,
+            7
+          ],
+          "fps": 12.0,
+          "loop": false,
+          "hitFrame": 7
+        },
+        "hurt": {
+          "frames": [
+            8
+          ],
+          "fps": 1.0,
+          "loop": false
+        },
+        "downed": {
+          "frames": [
+            9
+          ],
+          "fps": 1.0,
+          "loop": false
+        }
+      },
+      "palette": {
+        "K": "#141B1B",
+        "E": "#141B1B",
+        "W": "#FAF6EC",
+        "T": "#2EB8A8",
+        "t": "#7CE8D4",
+        "d": "#18787A",
+        "Y": "#F7D258",
+        "y": "#B07C2C",
+        "S": "#FFF8E0",
+        "s": "#8CECDA",
+        "P": "#D65C56",
+        "C": "#FAF0D6",
+        "G": "#F1C471",
+        "L": "#FAE09A",
+        "D": "#D78B4A",
+        "R": "#B86434",
+        "N": "#E27860",
+        "B": "#342420",
+        "m": "#624230",
+        "F": "#FAF0D2",
+        "f": "#D78B4A"
+      },
+      "accent": "guild teal neckerchief + gold tag"
+    },
+    {
+      "id": "marmalade",
+      "name": "Marmalade",
+      "species": "cat",
+      "role": "Fiery, mischievous",
+      "tagline": "Picks fights, wins them with style, and winks about it afterwards.",
+      "identity": "Orange cat with red-orange ears and forehead stripe, white muzzle and white paws, cheeky U-smile, red-tipped tail; winks on idle B.",
+      "faceReference": "Ninja Adventure CatOrange faceset (orange/white cat, red ears)",
+      "file": "marmalade.png",
+      "sheet": "marmalade.png",
+      "sheetWidth": 200,
+      "sheetHeight": 80,
+      "cell": 20,
+      "columns": 10,
+      "rowCount": 4,
+      "directionOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "directionRows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "rows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 2.5,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 10.0,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            6,
+            7
+          ],
+          "fps": 12.0,
+          "loop": false,
+          "hitFrame": 7
+        },
+        "hurt": {
+          "frames": [
+            8
+          ],
+          "fps": 1.0,
+          "loop": false
+        },
+        "downed": {
+          "frames": [
+            9
+          ],
+          "fps": 1.0,
+          "loop": false
+        }
+      },
+      "palette": {
+        "K": "#141B1B",
+        "E": "#141B1B",
+        "W": "#FAF6EC",
+        "T": "#2EB8A8",
+        "t": "#7CE8D4",
+        "d": "#18787A",
+        "Y": "#F7D258",
+        "y": "#B07C2C",
+        "S": "#FFF8E0",
+        "s": "#8CECDA",
+        "P": "#D65C56",
+        "C": "#FAF0D6",
+        "G": "#EF914F",
+        "L": "#FABE7C",
+        "D": "#C76432",
+        "R": "#D14B34",
+        "F": "#F2EAF1",
+        "f": "#A8B4C2",
+        "N": "#E27884"
+      },
+      "accent": "guild teal neckerchief + gold tag"
+    },
+    {
+      "id": "biscuit",
+      "name": "Biscuit",
+      "species": "dog",
+      "role": "Sturdy, loyal",
+      "tagline": "The reliable wall the rest of the guild leans on.",
+      "identity": "Orange dog with floppy red-brown ears, dark red-brown muzzle patch, dark nose and little tongue; stubby red-tipped tail.",
+      "faceReference": "Ninja Adventure Dog faceset (orange dog, darker ears/muzzle)",
+      "file": "biscuit.png",
+      "sheet": "biscuit.png",
+      "sheetWidth": 200,
+      "sheetHeight": 80,
+      "cell": 20,
+      "columns": 10,
+      "rowCount": 4,
+      "directionOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "directionRows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "rows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 2.5,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 10.0,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            6,
+            7
+          ],
+          "fps": 12.0,
+          "loop": false,
+          "hitFrame": 7
+        },
+        "hurt": {
+          "frames": [
+            8
+          ],
+          "fps": 1.0,
+          "loop": false
+        },
+        "downed": {
+          "frames": [
+            9
+          ],
+          "fps": 1.0,
+          "loop": false
+        }
+      },
+      "palette": {
+        "K": "#141B1B",
+        "E": "#141B1B",
+        "W": "#FAF6EC",
+        "T": "#2EB8A8",
+        "t": "#7CE8D4",
+        "d": "#18787A",
+        "Y": "#F7D258",
+        "y": "#B07C2C",
+        "S": "#FFF8E0",
+        "s": "#8CECDA",
+        "P": "#D65C56",
+        "C": "#FAF0D6",
+        "G": "#EF914F",
+        "L": "#FABE7C",
+        "D": "#C46032",
+        "R": "#D14B34",
+        "r": "#8F3E56",
+        "N": "#36262A"
+      },
+      "accent": "guild teal neckerchief + gold tag"
+    },
+    {
+      "id": "mochi",
+      "name": "Mochi",
+      "species": "dog",
+      "role": "Quick, sweet, a little chaotic",
+      "tagline": "Tongue out, paws faster than thought, zero impulse control.",
+      "identity": "White head with tall pink pointed ears, pink forehead/back patch, dark plum nose, 2x2 pink tongue blep, pink body and white-tipped pink tail.",
+      "faceReference": "Ninja Adventure Dog2 faceset (pink/white dog, pointed ears)",
+      "file": "mochi.png",
+      "sheet": "mochi.png",
+      "sheetWidth": 200,
+      "sheetHeight": 80,
+      "cell": 20,
+      "columns": 10,
+      "rowCount": 4,
+      "directionOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "directionRows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "rows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 2.5,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 10.0,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            6,
+            7
+          ],
+          "fps": 12.0,
+          "loop": false,
+          "hitFrame": 7
+        },
+        "hurt": {
+          "frames": [
+            8
+          ],
+          "fps": 1.0,
+          "loop": false
+        },
+        "downed": {
+          "frames": [
+            9
+          ],
+          "fps": 1.0,
+          "loop": false
+        }
+      },
+      "palette": {
+        "K": "#141B1B",
+        "E": "#141B1B",
+        "W": "#FAF6EC",
+        "T": "#2EB8A8",
+        "t": "#7CE8D4",
+        "d": "#18787A",
+        "Y": "#F7D258",
+        "y": "#B07C2C",
+        "S": "#FFF8E0",
+        "s": "#8CECDA",
+        "P": "#EC8096",
+        "C": "#FAF0D6",
+        "G": "#F2EAF1",
+        "L": "#FFFAFC",
+        "D": "#C4B4C8",
+        "R": "#D3A2C0",
+        "r": "#A5608B",
+        "p": "#EAC4DA",
+        "N": "#683A50"
+      },
+      "accent": "guild teal neckerchief + gold tag"
+    },
+    {
+      "id": "pickle",
+      "name": "Pickle",
+      "species": "cat",
+      "role": "Guild scout",
+      "tagline": "Nimble, nosy and always first through the door.",
+      "identity": "Lean charcoal-green cat with perky violet-lined ears, bright amber eyes and a lopsided toothy grin; violet scout satchel with a gold compass, violet-tipped tail, violet strap across the back; winks on idle B.",
+      "faceReference": "Ninja Adventure CatBlack faceset (charcoal-green cat, cheeky grin)",
+      "file": "pickle.png",
+      "sheet": "pickle.png",
+      "sheetWidth": 200,
+      "sheetHeight": 80,
+      "cell": 20,
+      "columns": 10,
+      "rowCount": 4,
+      "directionOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "directionRows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "rows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 2.5,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 10.0,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            6,
+            7
+          ],
+          "fps": 12.0,
+          "loop": false,
+          "hitFrame": 7
+        },
+        "hurt": {
+          "frames": [
+            8
+          ],
+          "fps": 1.0,
+          "loop": false
+        },
+        "downed": {
+          "frames": [
+            9
+          ],
+          "fps": 1.0,
+          "loop": false
+        }
+      },
+      "palette": {
+        "K": "#141B1B",
+        "E": "#141B1B",
+        "W": "#FAF6EC",
+        "T": "#2EB8A8",
+        "t": "#7CE8D4",
+        "d": "#18787A",
+        "Y": "#F7D258",
+        "y": "#B07C2C",
+        "S": "#FFF8E0",
+        "s": "#8CECDA",
+        "P": "#D65C56",
+        "C": "#FAF0D6",
+        "G": "#4E6658",
+        "L": "#7C9E80",
+        "D": "#2E403A",
+        "R": "#705AA8",
+        "r": "#463870",
+        "N": "#E896A0",
+        "A": "#A78BFA",
+        "a": "#6E54C4",
+        "e": "#FFE280"
+      },
+      "accent": "guild teal neckerchief + gold tag"
+    },
+    {
+      "id": "tofu",
+      "name": "Tofu",
+      "species": "cat",
+      "role": "Guild medic",
+      "tagline": "Patches up the guild with a calm smile and a pocket full of herbs.",
+      "identity": "Soft cream-white cat with small rounded rose ears, calm smile and little pink tongue; teal medic satchel with a cream cross and green herb sprig, teal-tipped tail, gentle rounded silhouette.",
+      "faceReference": "Ninja Adventure CatWhite faceset (white cat, big grin, grey ear)",
+      "file": "tofu.png",
+      "sheet": "tofu.png",
+      "sheetWidth": 200,
+      "sheetHeight": 80,
+      "cell": 20,
+      "columns": 10,
+      "rowCount": 4,
+      "directionOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "directionRows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "rows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 2.5,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 10.0,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            6,
+            7
+          ],
+          "fps": 12.0,
+          "loop": false,
+          "hitFrame": 7
+        },
+        "hurt": {
+          "frames": [
+            8
+          ],
+          "fps": 1.0,
+          "loop": false
+        },
+        "downed": {
+          "frames": [
+            9
+          ],
+          "fps": 1.0,
+          "loop": false
+        }
+      },
+      "palette": {
+        "K": "#141B1B",
+        "E": "#141B1B",
+        "W": "#FAF6EC",
+        "T": "#2EB8A8",
+        "t": "#7CE8D4",
+        "d": "#18787A",
+        "Y": "#F7D258",
+        "y": "#B07C2C",
+        "S": "#FFF8E0",
+        "s": "#8CECDA",
+        "P": "#E4808E",
+        "C": "#FAF0D6",
+        "G": "#F6F0E2",
+        "L": "#FFFCF2",
+        "D": "#CAC4B8",
+        "R": "#DEBCB0",
+        "r": "#A6908C",
+        "N": "#EA9496",
+        "A": "#5FD4C4",
+        "a": "#349694",
+        "H": "#7ABE7A",
+        "h": "#4A8658",
+        "n": "#FFFFFF"
+      },
+      "accent": "guild teal neckerchief + gold tag"
+    },
+    {
+      "id": "bramble",
+      "name": "Bramble",
+      "species": "dog",
+      "role": "Night watch",
+      "tagline": "Keeps the lantern lit and the watch until the last cat is home.",
+      "identity": "Sturdy dark green-grey dog with long floppy ears, shaggy brow and a small tongue; broad 12-wide torso with a pink watch badge, brass lantern with a pink watch-fire, pink-tipped bushy tail.",
+      "faceReference": "Ninja Adventure DogBlack faceset (dark green-grey dog)",
+      "file": "bramble.png",
+      "sheet": "bramble.png",
+      "sheetWidth": 200,
+      "sheetHeight": 80,
+      "cell": 20,
+      "columns": 10,
+      "rowCount": 4,
+      "directionOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "directionRows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "rows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 2.5,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 10.0,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            6,
+            7
+          ],
+          "fps": 12.0,
+          "loop": false,
+          "hitFrame": 7
+        },
+        "hurt": {
+          "frames": [
+            8
+          ],
+          "fps": 1.0,
+          "loop": false
+        },
+        "downed": {
+          "frames": [
+            9
+          ],
+          "fps": 1.0,
+          "loop": false
+        }
+      },
+      "palette": {
+        "K": "#141B1B",
+        "E": "#141B1B",
+        "W": "#FAF6EC",
+        "T": "#2EB8A8",
+        "t": "#7CE8D4",
+        "d": "#18787A",
+        "Y": "#F7D258",
+        "y": "#B07C2C",
+        "S": "#FFF8E0",
+        "s": "#8CECDA",
+        "P": "#D65C56",
+        "C": "#FAF0D6",
+        "G": "#687874",
+        "L": "#96A8A2",
+        "D": "#3E4C4C",
+        "R": "#303E3E",
+        "r": "#506060",
+        "N": "#1E2626",
+        "A": "#F472B6",
+        "a": "#B04684",
+        "e": "#FFECA8"
+      },
+      "accent": "guild teal neckerchief + gold tag"
+    },
+    {
+      "id": "pepper",
+      "name": "Pepper",
+      "species": "dog",
+      "role": "Guild courier",
+      "tagline": "Every letter delivered before you finish reading this one.",
+      "identity": "Brown-and-white spaniel with long flared brown ears, white blaze and muzzle, tongue out, white chest and paws; orange mail satchel with a cream envelope, white-tipped wagging tail.",
+      "faceReference": "Ninja Adventure DogOrange faceset (brown/white spaniel, tongue out)",
+      "file": "pepper.png",
+      "sheet": "pepper.png",
+      "sheetWidth": 200,
+      "sheetHeight": 80,
+      "cell": 20,
+      "columns": 10,
+      "rowCount": 4,
+      "directionOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "directionRows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "rows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 2.5,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 10.0,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            6,
+            7
+          ],
+          "fps": 12.0,
+          "loop": false,
+          "hitFrame": 7
+        },
+        "hurt": {
+          "frames": [
+            8
+          ],
+          "fps": 1.0,
+          "loop": false
+        },
+        "downed": {
+          "frames": [
+            9
+          ],
+          "fps": 1.0,
+          "loop": false
+        }
+      },
+      "palette": {
+        "K": "#141B1B",
+        "E": "#141B1B",
+        "W": "#FAF6EC",
+        "T": "#2EB8A8",
+        "t": "#7CE8D4",
+        "d": "#18787A",
+        "Y": "#F7D258",
+        "y": "#B07C2C",
+        "S": "#FFF8E0",
+        "s": "#8CECDA",
+        "P": "#E26E70",
+        "C": "#FAF0D6",
+        "G": "#C48452",
+        "L": "#E6AE70",
+        "D": "#945E38",
+        "R": "#7C4C2E",
+        "r": "#5C3824",
+        "N": "#30221E",
+        "F": "#FAF4E6",
+        "f": "#CEC4B4",
+        "A": "#FF9F43",
+        "a": "#C46A24",
+        "e": "#FFF4D6"
+      },
+      "accent": "guild teal neckerchief + gold tag"
+    }
+  ],
+  "validation": {
+    "sheetSize": [
+      200,
+      80
+    ],
+    "cellsPerSheet": 40,
+    "heroesValidated": 8,
+    "cellsPopulated": "40/40 per hero (every cell has opaque pixels)",
+    "minOpaqueMarginPx": 1,
+    "opaqueBoundsPerCell": "x 1..18, y 1..18 inside each 20x20 cell",
+    "alpha": "0 or 255 only (hard pixel edges, transparent background)",
+    "paletteLocked": true,
+    "distinctHeroes": true,
+    "distinctFramesPerRow": "7-9 of 10 per row (idle B matches idle A except tail/breath/wink; hurt frames intentionally share a pose family)",
+    "feet": "standing poses end on the y=18 row (sole outline), pivot (10,18)"
+  },
+  "suggestedDraw": {
+    "canvas2d": "ctx.drawImage(img, frame * 20, row * 20, 20, 20, Math.round(x) - 10, Math.round(y) - 18, 20, 20) at 4x logical scale (or draw to a 320x180 offscreen buffer then upscale 4x nearest-neighbour).",
+    "frameSelection": "idle: frames[0..1] at 2.5 fps loop; walk: [2,3,4,5] at 10 fps loop; attack: [6,7] at 12 fps, apply hit on frame 7; hurt: [8]; downed: [9]. Row = directionRows[direction]."
+  }
+}

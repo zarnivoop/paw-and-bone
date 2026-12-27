@@ -1,0 +1,598 @@
+{
+  "1": {
+    "name": "Goblin",
+    "type": "0x72",
+    "img": "assets/enemies/0x72/goblin.png",
+    "cellW": 16,
+    "cellH": 16,
+    "idleRow": 0,
+    "runRow": 1,
+    "frames": 4
+  },
+  "2": {
+    "name": "Imp",
+    "type": "0x72",
+    "img": "assets/enemies/0x72/imp.png",
+    "cellW": 16,
+    "cellH": 16,
+    "idleRow": 0,
+    "runRow": 1,
+    "frames": 4
+  },
+  "3": {
+    "name": "Skeleton",
+    "type": "0x72",
+    "img": "assets/enemies/0x72/skelet.png",
+    "cellW": 16,
+    "cellH": 16,
+    "idleRow": 0,
+    "runRow": 1,
+    "frames": 4
+  },
+  "4": {
+    "name": "Chort",
+    "type": "0x72",
+    "img": "assets/enemies/0x72/chort.png",
+    "cellW": 16,
+    "cellH": 23,
+    "idleRow": 0,
+    "runRow": 1,
+    "frames": 4
+  },
+  "5": {
+    "name": "Orc Warrior",
+    "type": "0x72",
+    "img": "assets/enemies/0x72/orc_warrior.png",
+    "cellW": 16,
+    "cellH": 23,
+    "idleRow": 0,
+    "runRow": 1,
+    "frames": 4
+  },
+  "6": {
+    "name": "Orc Shaman",
+    "type": "0x72",
+    "img": "assets/enemies/0x72/orc_shaman.png",
+    "cellW": 16,
+    "cellH": 23,
+    "idleRow": 0,
+    "runRow": 1,
+    "frames": 4
+  },
+  "7": {
+    "name": "Necromancer",
+    "type": "0x72",
+    "img": "assets/enemies/0x72/necromancer.png",
+    "cellW": 16,
+    "cellH": 23,
+    "idleRow": 0,
+    "runRow": 1,
+    "frames": 4
+  },
+  "8": {
+    "name": "Slime",
+    "type": "pw",
+    "img": "assets/enemies/pw/slime.png",
+    "frameW": 80,
+    "frameH": 56,
+    "pivot": [
+      40,
+      32
+    ],
+    "barGap": 16,
+    "animations": {
+      "idle": {
+        "rows": {
+          "down": 0,
+          "left": 1,
+          "right": 2,
+          "up": 3
+        },
+        "frames": 12,
+        "fps": 10
+      },
+      "walk": {
+        "rows": {
+          "down": 4,
+          "left": 5,
+          "right": 6,
+          "up": 7
+        },
+        "frames": 12,
+        "fps": 15
+      },
+      "attack": {
+        "rows": {
+          "down": 8,
+          "left": 9,
+          "right": 10,
+          "up": 11
+        },
+        "frames": 16,
+        "fps": 17
+      }
+    }
+  },
+  "9": {
+    "name": "Kitsune",
+    "type": "pw",
+    "img": "assets/enemies/pw/kitsune.png",
+    "frameW": 120,
+    "frameH": 80,
+    "pivot": [
+      60,
+      48
+    ],
+    "barGap": 41,
+    "animations": {
+      "idle": {
+        "rows": {
+          "down": 0,
+          "left": 1,
+          "right": 2,
+          "up": 3
+        },
+        "frames": 12,
+        "fps": 10
+      },
+      "walk": {
+        "rows": {
+          "down": 4,
+          "left": 5,
+          "right": 6,
+          "up": 7
+        },
+        "frames": 12,
+        "fps": 15
+      },
+      "attack": {
+        "rows": {
+          "down": 8,
+          "left": 9,
+          "right": 10,
+          "up": 11
+        },
+        "frames": 16,
+        "fps": 17
+      }
+    },
+    "forms": [
+      null,
+      {
+        "img": "assets/enemies/pw/wisp.png",
+        "frameW": 80,
+        "frameH": 72,
+        "pivot": [
+          40,
+          48
+        ],
+        "barGap": 37,
+        "animations": {
+          "idle": {
+            "rows": {
+              "down": 0,
+              "left": 1,
+              "right": 2,
+              "up": 3
+            },
+            "frames": 12,
+            "fps": 10
+          },
+          "walk": {
+            "rows": {
+              "down": 4,
+              "left": 5,
+              "right": 6,
+              "up": 7
+            },
+            "frames": 12,
+            "fps": 15
+          },
+          "attack": {
+            "rows": {
+              "down": 8,
+              "left": 9,
+              "right": 10,
+              "up": 11
+            },
+            "frames": 16,
+            "fps": 17
+          }
+        },
+        "scale": 1.35
+      }
+    ]
+  },
+  "10": {
+    "name": "Basilisk",
+    "type": "pw",
+    "img": "assets/enemies/pw/basilisk.png",
+    "frameW": 128,
+    "frameH": 72,
+    "pivot": [
+      64,
+      40
+    ],
+    "barGap": 33,
+    "animations": {
+      "idle": {
+        "rows": {
+          "down": 0,
+          "left": 1,
+          "right": 2,
+          "up": 3
+        },
+        "frames": 12,
+        "fps": 10
+      },
+      "walk": {
+        "rows": {
+          "down": 4,
+          "left": 5,
+          "right": 6,
+          "up": 7
+        },
+        "frames": 12,
+        "fps": 15
+      },
+      "attack": {
+        "rows": {
+          "down": 8,
+          "left": 9,
+          "right": 10,
+          "up": 11
+        },
+        "frames": 16,
+        "fps": 17
+      }
+    },
+    "forms": [
+      null,
+      {
+        "img": "assets/enemies/pw/wyrm.png",
+        "frameW": 160,
+        "frameH": 80,
+        "pivot": [
+          80,
+          48
+        ],
+        "barGap": 24,
+        "animations": {
+          "idle": {
+            "rows": {
+              "down": 0,
+              "left": 1,
+              "right": 2,
+              "up": 3
+            },
+            "frames": 12,
+            "fps": 10
+          },
+          "walk": {
+            "rows": {
+              "down": 4,
+              "left": 5,
+              "right": 6,
+              "up": 7
+            },
+            "frames": 12,
+            "fps": 15
+          },
+          "attack": {
+            "rows": {
+              "down": 8,
+              "left": 9,
+              "right": 10,
+              "up": 11
+            },
+            "frames": 16,
+            "fps": 17
+          }
+        }
+      }
+    ]
+  },
+  "11": {
+    "name": "Owlbear",
+    "type": "pw",
+    "img": "assets/enemies/pw/owlbear.png",
+    "frameW": 120,
+    "frameH": 80,
+    "pivot": [
+      60,
+      48
+    ],
+    "barGap": 26,
+    "animations": {
+      "idle": {
+        "rows": {
+          "down": 0,
+          "left": 1,
+          "right": 2,
+          "up": 3
+        },
+        "frames": 12,
+        "fps": 10
+      },
+      "walk": {
+        "rows": {
+          "down": 4,
+          "left": 5,
+          "right": 6,
+          "up": 7
+        },
+        "frames": 12,
+        "fps": 15
+      },
+      "attack": {
+        "rows": {
+          "down": 8,
+          "left": 9,
+          "right": 10,
+          "up": 11
+        },
+        "frames": 16,
+        "fps": 17
+      }
+    },
+    "forms": [
+      null,
+      {
+        "img": "assets/enemies/pw/hellhound.png",
+        "frameW": 152,
+        "frameH": 96,
+        "pivot": [
+          76,
+          56
+        ],
+        "barGap": 39,
+        "animations": {
+          "idle": {
+            "rows": {
+              "down": 0,
+              "left": 1,
+              "right": 2,
+              "up": 3
+            },
+            "frames": 12,
+            "fps": 10
+          },
+          "walk": {
+            "rows": {
+              "down": 4,
+              "left": 5,
+              "right": 6,
+              "up": 7
+            },
+            "frames": 12,
+            "fps": 15
+          },
+          "attack": {
+            "rows": {
+              "down": 8,
+              "left": 9,
+              "right": 10,
+              "up": 11
+            },
+            "frames": 16,
+            "fps": 17
+          }
+        }
+      }
+    ]
+  },
+  "12": {
+    "name": "Griffin",
+    "type": "pw",
+    "img": "assets/enemies/pw/griffin.png",
+    "frameW": 128,
+    "frameH": 112,
+    "pivot": [
+      64,
+      80
+    ],
+    "barGap": 34,
+    "animations": {
+      "idle": {
+        "rows": {
+          "down": 0,
+          "left": 1,
+          "right": 2,
+          "up": 3
+        },
+        "frames": 12,
+        "fps": 10
+      },
+      "walk": {
+        "rows": {
+          "down": 4,
+          "left": 5,
+          "right": 6,
+          "up": 7
+        },
+        "frames": 12,
+        "fps": 15
+      },
+      "attack": {
+        "rows": {
+          "down": 8,
+          "left": 9,
+          "right": 10,
+          "up": 11
+        },
+        "frames": 16,
+        "fps": 17
+      }
+    },
+    "forms": [
+      null,
+      {
+        "img": "assets/enemies/pw/dire_bat.png",
+        "frameW": 80,
+        "frameH": 80,
+        "pivot": [
+          40,
+          64
+        ],
+        "barGap": 54,
+        "animations": {
+          "idle": {
+            "rows": {
+              "down": 0,
+              "left": 1,
+              "right": 2,
+              "up": 3
+            },
+            "frames": 12,
+            "fps": 10
+          },
+          "walk": {
+            "rows": {
+              "down": 4,
+              "left": 5,
+              "right": 6,
+              "up": 7
+            },
+            "frames": 12,
+            "fps": 15
+          },
+          "attack": {
+            "rows": {
+              "down": 8,
+              "left": 9,
+              "right": 10,
+              "up": 11
+            },
+            "frames": 16,
+            "fps": 17
+          }
+        },
+        "scale": 1.5
+      },
+      {
+        "img": "assets/enemies/pw/phoenix.png",
+        "frameW": 152,
+        "frameH": 104,
+        "pivot": [
+          76,
+          80
+        ],
+        "barGap": 63,
+        "animations": {
+          "idle": {
+            "rows": {
+              "down": 0,
+              "left": 1,
+              "right": 2,
+              "up": 3
+            },
+            "frames": 12,
+            "fps": 10
+          },
+          "walk": {
+            "rows": {
+              "down": 4,
+              "left": 5,
+              "right": 6,
+              "up": 7
+            },
+            "frames": 12,
+            "fps": 15
+          },
+          "attack": {
+            "rows": {
+              "down": 8,
+              "left": 9,
+              "right": 10,
+              "up": 11
+            },
+            "frames": 16,
+            "fps": 17
+          }
+        }
+      }
+    ]
+  },
+  "13": {
+    "name": "King Slime",
+    "type": "pw",
+    "img": "assets/enemies/pw/king_slime.png",
+    "frameW": 64,
+    "frameH": 64,
+    "pivot": [
+      32,
+      60
+    ],
+    "barGap": 26,
+    "animations": {
+      "idle": {
+        "rows": {
+          "down": 0,
+          "left": 3,
+          "right": 2,
+          "up": 1
+        },
+        "frames": 6,
+        "fps": 7
+      },
+      "walk": {
+        "rows": {
+          "down": 4,
+          "left": 7,
+          "right": 6,
+          "up": 5
+        },
+        "frames": 6,
+        "fps": 8
+      },
+      "attack": {
+        "rows": {
+          "down": 8,
+          "left": 11,
+          "right": 10,
+          "up": 9
+        },
+        "frames": 6,
+        "fps": 9
+      },
+      "hurt": {
+        "rows": {
+          "down": 16,
+          "left": 19,
+          "right": 18,
+          "up": 17
+        },
+        "frames": 3,
+        "fps": 12
+      },
+      "death": {
+        "rows": {
+          "down": 20,
+          "left": 23,
+          "right": 22,
+          "up": 21
+        },
+        "frames": 9,
+        "fps": 11
+      }
+    },
+    "forms": [
+      null,
+      {
+        "scale": 1.12,
+        "animations": {
+          "attack": {
+            "rows": {
+              "down": 12,
+              "left": 15,
+              "right": 14,
+              "up": 13
+            },
+            "frames": 6,
+            "fps": 9
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,643 @@
+{
+  "game": "Paw & Bone",
+  "version": 1,
+  "generated": "2026-12-26",
+  "canvas": {
+    "width": 320,
+    "height": 180,
+    "scale": 4
+  },
+  "playfield": {
+    "x0": 12,
+    "y0": 26,
+    "x1": 308,
+    "y1": 154
+  },
+  "coordinateSystem": "Native 320x180 pixels, origin top-left. All rects are [x, y, w, h] with x,y = top-left. Solids/covers/hazards block or affect the axis-aligned rect area.",
+  "coverConvention": {
+    "rect": "[x, y, w, h, hp]",
+    "size": [
+      16,
+      16
+    ],
+    "defaultHp": 3,
+    "drawnInBackground": false,
+    "note": "Destructible crate / cursed chest. Engine/renderer draws it dynamically. Rects are open and reachable; they block movement and projectiles while alive."
+  },
+  "hazardTypes": {
+    "0": "damaging spikes / thorns",
+    "1": "slowing mire / quicksand"
+  },
+  "hazardConvention": "Each hazard rect is the exact bounding box of the hazard visual painted into the background; hazard visuals are static and are not drawn by the engine.",
+  "floors": [
+    {
+      "id": 1,
+      "name": "Mosslight Glade",
+      "biome": "forest",
+      "bg": "assets/rooms/combat1-forest.png",
+      "preview": "assets/rooms/combat1-forest-preview.png",
+      "solids": [
+        [
+          0,
+          0,
+          320,
+          38
+        ],
+        [
+          0,
+          38,
+          12,
+          116
+        ],
+        [
+          308,
+          38,
+          12,
+          116
+        ],
+        [
+          0,
+          154,
+          320,
+          26
+        ]
+      ],
+      "covers": [
+        [
+          96,
+          64,
+          16,
+          16,
+          3
+        ],
+        [
+          208,
+          64,
+          16,
+          16,
+          3
+        ]
+      ],
+      "hazards": [
+        [
+          36,
+          108,
+          44,
+          22,
+          1
+        ]
+      ],
+      "enemySpawns": [
+        [
+          64,
+          56
+        ],
+        [
+          128,
+          54
+        ],
+        [
+          192,
+          54
+        ],
+        [
+          256,
+          56
+        ],
+        [
+          64,
+          92
+        ],
+        [
+          256,
+          92
+        ]
+      ],
+      "playerSpawns": [
+        [
+          140,
+          138
+        ],
+        [
+          180,
+          138
+        ],
+        [
+          122,
+          120
+        ],
+        [
+          198,
+          120
+        ]
+      ],
+      "pickupSpawns": [
+        [
+          104,
+          112
+        ],
+        [
+          216,
+          112
+        ]
+      ],
+      "doors": [
+        {
+          "x": 84,
+          "y": 136,
+          "w": 28,
+          "h": 14,
+          "side": "south",
+          "label": "SHOP",
+          "to": "shop"
+        },
+        {
+          "x": 208,
+          "y": 136,
+          "w": 28,
+          "h": 14,
+          "side": "south",
+          "label": "NEXT",
+          "to": "next"
+        }
+      ],
+      "notes": "Open arena (v0.5): enlarged walkable floor x12..308, y38..152 (vault y38..150), 38px closed top border, 12px side borders, bottom border y154..180 (vault wall y150..180 with two gate mouths), two crate covers at (96,64),(208,64), one far-edge hazard, two bottom exits (left=optional shop, right=onward). Enemy spawns spread along the top/side edges, no centre spawn. Art: combatN-*.png + ARENA_NOTES.md."
+    },
+    {
+      "id": 2,
+      "name": "Sunscorch Oasis",
+      "biome": "desert",
+      "bg": "assets/rooms/combat2-desert.png",
+      "preview": "assets/rooms/combat2-desert-preview.png",
+      "solids": [
+        [
+          0,
+          0,
+          320,
+          38
+        ],
+        [
+          0,
+          38,
+          12,
+          116
+        ],
+        [
+          308,
+          38,
+          12,
+          116
+        ],
+        [
+          0,
+          154,
+          320,
+          26
+        ]
+      ],
+      "covers": [
+        [
+          96,
+          64,
+          16,
+          16,
+          3
+        ],
+        [
+          208,
+          64,
+          16,
+          16,
+          3
+        ]
+      ],
+      "hazards": [
+        [
+          244,
+          104,
+          48,
+          24,
+          1
+        ]
+      ],
+      "enemySpawns": [
+        [
+          64,
+          56
+        ],
+        [
+          128,
+          54
+        ],
+        [
+          192,
+          54
+        ],
+        [
+          256,
+          56
+        ],
+        [
+          64,
+          92
+        ],
+        [
+          256,
+          92
+        ]
+      ],
+      "playerSpawns": [
+        [
+          140,
+          138
+        ],
+        [
+          180,
+          138
+        ],
+        [
+          122,
+          120
+        ],
+        [
+          198,
+          120
+        ]
+      ],
+      "pickupSpawns": [
+        [
+          104,
+          112
+        ],
+        [
+          216,
+          112
+        ]
+      ],
+      "doors": [
+        {
+          "x": 84,
+          "y": 136,
+          "w": 28,
+          "h": 14,
+          "side": "south",
+          "label": "SHOP",
+          "to": "shop"
+        },
+        {
+          "x": 208,
+          "y": 136,
+          "w": 28,
+          "h": 14,
+          "side": "south",
+          "label": "NEXT",
+          "to": "next"
+        }
+      ],
+      "notes": "Open arena (v0.5): enlarged walkable floor x12..308, y38..152 (vault y38..150), 38px closed top border, 12px side borders, bottom border y154..180 (vault wall y150..180 with two gate mouths), two crate covers at (96,64),(208,64), one far-edge hazard, two bottom exits (left=optional shop, right=onward). Enemy spawns spread along the top/side edges, no centre spawn. Art: combatN-*.png + ARENA_NOTES.md."
+    },
+    {
+      "id": 3,
+      "name": "Moonlit Temple Ruins",
+      "biome": "ruins",
+      "bg": "assets/rooms/combat3-ruins.png",
+      "preview": "assets/rooms/combat3-ruins-preview.png",
+      "solids": [
+        [
+          0,
+          0,
+          320,
+          38
+        ],
+        [
+          0,
+          38,
+          12,
+          116
+        ],
+        [
+          308,
+          38,
+          12,
+          116
+        ],
+        [
+          0,
+          154,
+          320,
+          26
+        ]
+      ],
+      "covers": [
+        [
+          96,
+          64,
+          16,
+          16,
+          3
+        ],
+        [
+          208,
+          64,
+          16,
+          16,
+          3
+        ]
+      ],
+      "hazards": [
+        [
+          36,
+          108,
+          48,
+          20,
+          0
+        ]
+      ],
+      "enemySpawns": [
+        [
+          64,
+          56
+        ],
+        [
+          128,
+          54
+        ],
+        [
+          192,
+          54
+        ],
+        [
+          256,
+          56
+        ],
+        [
+          64,
+          92
+        ],
+        [
+          256,
+          92
+        ]
+      ],
+      "playerSpawns": [
+        [
+          140,
+          138
+        ],
+        [
+          180,
+          138
+        ],
+        [
+          122,
+          120
+        ],
+        [
+          198,
+          120
+        ]
+      ],
+      "pickupSpawns": [
+        [
+          104,
+          112
+        ],
+        [
+          216,
+          112
+        ],
+        [
+          64,
+          90
+        ],
+        [
+          256,
+          90
+        ]
+      ],
+      "doors": [
+        {
+          "x": 84,
+          "y": 136,
+          "w": 28,
+          "h": 14,
+          "side": "south",
+          "label": "SHOP",
+          "to": "shop"
+        },
+        {
+          "x": 208,
+          "y": 136,
+          "w": 28,
+          "h": 14,
+          "side": "south",
+          "label": "NEXT",
+          "to": "next"
+        }
+      ],
+      "notes": "Open arena (v0.5): enlarged walkable floor x12..308, y38..152 (vault y38..150), 38px closed top border, 12px side borders, bottom border y154..180 (vault wall y150..180 with two gate mouths), two crate covers at (96,64),(208,64), one far-edge hazard, two bottom exits (left=optional shop, right=onward). Enemy spawns spread along the top/side edges, no centre spawn. Art: combatN-*.png + ARENA_NOTES.md."
+    },
+    {
+      "id": 4,
+      "name": "The Cursed Vault",
+      "biome": "vault",
+      "bg": "assets/rooms/combat4-vault.png",
+      "preview": "assets/rooms/combat4-vault-preview.png",
+      "solids": [
+        [
+          0,
+          0,
+          320,
+          38
+        ],
+        [
+          0,
+          38,
+          12,
+          112
+        ],
+        [
+          308,
+          38,
+          12,
+          112
+        ],
+        [
+          0,
+          150,
+          82,
+          30
+        ],
+        [
+          114,
+          150,
+          92,
+          30
+        ],
+        [
+          238,
+          150,
+          82,
+          30
+        ],
+        [
+          22,
+          56,
+          12,
+          40
+        ],
+        [
+          286,
+          56,
+          12,
+          40
+        ]
+      ],
+      "covers": [
+        [
+          96,
+          64,
+          16,
+          16,
+          3
+        ],
+        [
+          208,
+          64,
+          16,
+          16,
+          3
+        ]
+      ],
+      "hazards": [
+        [
+          246,
+          102,
+          32,
+          32,
+          0
+        ]
+      ],
+      "enemySpawns": [
+        [
+          64,
+          56
+        ],
+        [
+          128,
+          54
+        ],
+        [
+          192,
+          54
+        ],
+        [
+          256,
+          56
+        ],
+        [
+          64,
+          92
+        ],
+        [
+          256,
+          92
+        ]
+      ],
+      "playerSpawns": [
+        [
+          140,
+          138
+        ],
+        [
+          180,
+          138
+        ],
+        [
+          122,
+          120
+        ],
+        [
+          198,
+          120
+        ]
+      ],
+      "pickupSpawns": [
+        [
+          104,
+          112
+        ],
+        [
+          216,
+          112
+        ]
+      ],
+      "doors": [
+        {
+          "x": 84,
+          "y": 136,
+          "w": 28,
+          "h": 14,
+          "side": "south",
+          "label": "SHOP",
+          "to": "shop"
+        },
+        {
+          "x": 208,
+          "y": 136,
+          "w": 28,
+          "h": 14,
+          "side": "south",
+          "label": "NEXT",
+          "to": "next"
+        }
+      ],
+      "notes": "Open arena (v0.5): enlarged walkable floor x12..308, y38..152 (vault y38..150), 38px closed top border, 12px side borders, bottom border y154..180 (vault wall y150..180 with two gate mouths), two crate covers at (96,64),(208,64), one far-edge hazard, two bottom exits (left=optional shop, right=onward). Enemy spawns spread along the top/side edges, no centre spawn. Art: combatN-*.png + ARENA_NOTES.md."
+    }
+  ],
+  "sources": {
+    "1": {
+      "pack": "Pixel Crawler - Free Pack (Exterior 0.1), Anokolisa",
+      "licence": "Free commercial (custom terms, no resale); no attribution required",
+      "assets": [
+        "Environment/Tilesets/Floors_Tiles.png (grass fill, brown dirt clearing, mud base)",
+        "Environment/Props/Static/Trees/Model_01 (Size_02, Size_03) (trees)",
+        "Environment/Props/Static/Rocks.png (boulders)",
+        "Environment/Props/Static/Vegetation.png (bushes, ferns, tall plants, cattails, violets, tufts, flowers, mushrooms, pebbles)"
+      ],
+      "mixed_in": "8-bit Adventure Pack Overworld tiles 320/324 (thorn vines, recoloured for the forest bramble hazard only)"
+    },
+    "2": {
+      "pack": "8-bit Adventure Pack, Chequered Ink",
+      "licence": "CC0 (public domain); no attribution required",
+      "assets": [
+        "Tiles/Overworld (tile numbers): 12,13,30,31,32,33,51,10 (oasis pond), 53 (sand), 45,46 (sprout/flower sand), 137 (orange sand), 127,148,149,150,173,174,187,110 (sand decor), 130,131,171,172,152 (palms), 34,35,54,55 (shade tree), 298,299,300 (rocks), 129,168,169,170 (cacti/flowers), 165 (sun idol), 156,157 (pond plants/swirl)",
+        "Tiles/Overworld 320,324 (thorn vines, recoloured for the thorn hazard only)"
+      ],
+      "mixed_in": "none"
+    },
+    "3": {
+      "pack": "8-bit Adventure Pack, Chequered Ink",
+      "licence": "CC0 (public domain); no attribution required",
+      "assets": [
+        "Tiles/Overworld (tile numbers): 154 (purple temple floor), 53,169,170,110,168 (sand drifts & plants), 301,302,303 (purple wall slabs), 309,310,311 (orange temple block), 291,292 (pillars), 290 (cat statue), 314 (shrine), 321,322,323,324 (green brick ruins), 298,299,300 (boulders), 273,274 (glyph tiles)",
+        "Tiles/Overworld 320,324 (thorn vines, recoloured for the thorn hazards only)"
+      ],
+      "mixed_in": "none"
+    },
+    "4": {
+      "pack": "0x72 DungeonTileset II v1.7",
+      "licence": "CC0 (assets); no attribution required",
+      "assets": [
+        "frames/floor_1..8 (cracked stone floor), wall_mid/wall_left/wall_right, wall_top_left/mid/right (brick walls + trim), wall_banner_red/blue/green/yellow, wall_hole_1, column (stone columns), floor_spikes_anim_f2 (extended floor spikes), skull"
+      ],
+      "mixed_in": "none"
+    }
+  },
+  "notes": {
+    "hud": "HUD overlays cover roughly the top 24px and bottom 20px; the arena's top border is 38px tall so a ~12px strip of canopy/hedge, dune/trees, temple wall or vault brick wall shows below the HUD. All spawns, covers and hazard zones sit below y=26 and above y=154.",
+    "frames": "v0.5: all four floors use the same frame solids - [0,0,320,38] closed top border, [0,38,12,116] / [308,38,12,116] 12px side borders, [0,154,320,26] bottom border - leaving the clear floor x12..308, y38..152 (296x114). Vault: side walls are 112 tall ([0,38,12,112] / [308,38,12,112]), its bottom wall is [0,150,82,30],[114,150,92,30],[238,150,82,30] split around two 32px gate mouths ([82,150,32,30], [206,150,32,30]), walkable floor x12..308, y38..150, plus its two corner-column props [22,56,12,40] / [286,56,12,40]. Forest/desert/ruins have exactly 4 solids (no props); their corner decor lives inside the 38px top / 12px side borders.",
+    "coverSprites": "Covers are 16x16 on every floor. The existing assets/enemies/crate.png is 16x16; 0x72 crate.png is 16x24 if a taller vault crate is preferred (anchor bottom to the cover rect).",
+    "build": "Generated by _build/build_all.py; validated by _build/validate.py; debug overlays in _build/out/floor*-debug.png."
+  }
+}
